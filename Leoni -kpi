@@ -1,0 +1,26 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Leoni KPI</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<style>body{font-family:system-ui;margin:0;padding:14px;background:#f4f5f7}.c{background:#fff;border-radius:12px;padding:14px;max-width:700px;margin:0 auto 12px}input,textarea,button{width:100%;padding:11px;margin:5px 0;border:1px solid #ddd;border-radius:9px;font-size:16px;box-sizing:border-box}button{background:#0a7d4f;color:#fff;border:0;font-weight:600}.t button{width:auto;margin:2px;padding:8px 12px}.t .o{background:#064}.t button:not(.o){background:#9ab}.w{overflow-x:auto}td,th{border-bottom:1px solid #eee;padding:6px;font-size:13px;white-space:nowrap;text-align:left}.h{display:none}.e{color:#c0392b}.d{width:auto;background:#c0392b;padding:3px 8px;font-size:12px}</style></head><body>
+<div id="L" class="c"><h2>Leoni KPI</h2><input id="em" type="email" placeholder="Email"><input id="pw" type="password" placeholder="Mot de passe"><button id="lb">Connexion</button><div id="lm" class="e"></div></div>
+<div id="A" class="c h"><button id="out" style="width:auto;background:#789">Déconnexion</button><div id="T" class="t"></div><div id="n"></div>
+<details><summary>+ Ajouter une ligne</summary><div id="F"></div><button id="ab">Enregistrer</button><div id="am"></div></details><div id="R" class="w"></div></div>
+<script>
+const sb=supabase.createClient("https://rcggnamdvhjrxnmtzntx.supabase.co","sb_publishable_PMNtmueRtAweX_2wkq_Qtg_oR_p4ERc"),$=i=>document.getElementById(i);
+const TB=["sheets","scans","devices","coefs","app_config"],FD={sheets:["key","data"],coefs:["ref","data"],app_config:["key","data"],devices:["id","label"]};
+let cur,rows=[],U;
+const esc=v=>String(v==null?"":typeof v=="object"?JSON.stringify(v):v).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+function form(t){const f=FD[t];$("F").innerHTML=f?f.map(c=>c=="data"?c+'<textarea id="f_'+c+'" rows="4">{}</textarea>':c+'<input id="f_'+c+'">').join(""):'JSON<textarea id="f_j" rows="5">{}</textarea>'}
+async function load(t){cur=t;document.querySelectorAll("#T button").forEach(b=>b.className=b.dataset.t==t?"o":"");$("n").textContent="...";$("R").innerHTML="";form(t);
+const{data,error}=await sb.from(t).select("*").limit(200);if(error){$("n").textContent=error.message;return}
+rows=data;$("n").textContent=data.length+" ligne(s)";if(!data.length)return;
+const k=FD[t]?FD[t][0]:(data[0].id!==undefined?"id":null),cs=Object.keys(data[0]);
+$("R").innerHTML="<table><tr>"+cs.map(c=>"<th>"+esc(c)+"</th>").join("")+"<th></th></tr>"+data.map((r,i)=>"<tr>"+cs.map(c=>"<td>"+esc(r[c])+"</td>").join("")+"<td>"+(k?'<button class="d" data-i="'+i+'">X</button>':"")+"</td></tr>").join("")+"</table>";
+$("R").onclick=async e=>{const i=e.target.dataset.i;if(i==null||!confirm("Supprimer ?"))return;const{error}=await sb.from(t).delete().eq(k,rows[i][k]);if(error)alert(error.message);else load(t)}}
+$("ab").onclick=async()=>{try{let o;if(FD[cur]){o={};for(const c of FD[cur]){const v=$("f_"+c).value.trim();if(!v)throw Error("Champ requis: "+c);o[c]=c=="data"?JSON.parse(v):v}
+if(cur=="devices"){o.user_id=U.id;o.last_seen=new Date().toISOString()}else o.updated_at=new Date().toISOString()}else o=JSON.parse($("f_j").value);
+const{error}=FD[cur]?await sb.from(cur).upsert(o):await sb.from(cur).insert(o);if(error)throw error;await load(cur);$("am").textContent="OK"}catch(e){$("am").textContent=e.message}};
+function app(s){U=s.user;$("L").classList.add("h");$("A").classList.remove("h");$("T").innerHTML=TB.map(t=>'<button data-t="'+t+'">'+t+'</button>').join("");$("T").onclick=e=>{if(e.target.dataset.t)load(e.target.dataset.t)};load(TB[0])}
+$("lb").onclick=async()=>{$("lm").textContent="";const{data,error}=await sb.auth.signInWithPassword({email:$("em").value.trim(),password:$("pw").value});if(error)$("lm").textContent=error.message;else app(data.session)};
+$("out").onclick=async()=>{await sb.auth.signOut();$("A").classList.add("h");$("L").classList.remove("h")};
+sb.auth.getSession().then(({data})=>{if(data.session)app(data.session)});
+</script></body></html>
