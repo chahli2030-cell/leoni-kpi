@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>LEONI SMART KPI</title>
+<meta name="claude:search" content="Application hors ligne de gestion KPI de production LEONI : feuilles KOSU line management par équipe, liste des coefficients, tableau de bord et alertes. Français avec option arabe.">
+<style>
+:root{--bg:#f3f5f8;--card:#fff;--tx:#14213d;--mut:#667;--br:#d9dee7;--pri:#0b3d91;--ok:#2e9e4f;--wa:#f2a100;--ko:#d62828}
+@media(prefers-color-scheme:dark){:root{--bg:#10151f;--card:#1a2130;--tx:#e8ecf4;--mut:#9aa6bd;--br:#2d374c;--pri:#5b8def}}
+*{box-sizing:border-box}html,body{margin:0}body{font:14px system-ui,sans-serif;background:var(--bg);color:var(--tx);padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+header{background:var(--pri);color:#fff;padding:10px 14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;position:sticky;top:0;z-index:5}
+header b{font-size:17px;letter-spacing:.5px}nav{display:flex;gap:4px;flex-wrap:wrap;flex:1}
+nav button,.btn{border:1px solid var(--br);background:var(--card);color:var(--tx);padding:7px 11px;border-radius:6px;cursor:pointer;font:inherit}
+nav button.on{background:#fff;color:var(--pri);font-weight:700}.btn.p{background:var(--pri);color:#fff;border-color:var(--pri)}.btn.d{color:var(--ko)}
+main{padding:12px;max-width:1300px;margin:auto}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
+.card{background:var(--card);border:1px solid var(--br);border-radius:8px;padding:12px;margin-bottom:10px}
+.kpi small{color:var(--mut);display:block}.kpi b{font-size:24px}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:end;margin-bottom:8px}
+label{display:flex;flex-direction:column;font-size:12px;color:var(--mut);gap:2px}input,select,textarea{font:inherit;padding:6px;border:1px solid var(--br);border-radius:5px;background:var(--bg);color:var(--tx);min-width:0}
+.tw{overflow-x:auto}table{border-collapse:collapse;width:100%}th,td{border:1px solid var(--br);padding:3px 5px;text-align:center;white-space:nowrap}th{background:#e6ebf3;color:#14213d;font-size:12px}
+td input{width:64px;text-align:center}td select{width:110px}
+.z{display:flex;height:26px;border-radius:5px;overflow:hidden;margin:6px 0;font-size:11px;color:#000}.z div{flex:1;text-align:center;line-height:26px}
+.zb{background:#6f9bd6}.zg{background:#7fcf8b}.zy{background:#f4e04d}.zo{background:#f6a93b}.zr{background:#e04b4b;color:#fff!important}
+.tag{padding:2px 8px;border-radius:10px;color:#fff;font-size:12px}.al{padding:8px;border-left:5px solid;margin:4px 0;background:var(--bg);border-radius:4px}
+.al.g{border-color:var(--ok)}.al.o{border-color:var(--wa)}.al.r{border-color:var(--ko)}.warn{background:#fff3cd;color:#664d03;padding:8px;border-radius:6px;margin-bottom:8px}
+canvas{width:100%;height:200px}.hide{display:none}[dir=rtl] th,[dir=rtl] td{text-align:center}
+header{background:linear-gradient(90deg,#0b3d91,#1a66d9)}.team .body{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-start}.team .tw{flex:1;min-width:280px}.zv{display:flex;flex-direction:column;gap:3px;min-width:150px}.zv div{padding:8px;border-radius:5px;color:#000;font-size:12px}.zv .cur{outline:3px solid var(--tx);font-weight:700}.chip{padding:2px 10px;border-radius:12px;color:#fff;font-weight:700}
+@media print{header,.row,.btn,nav{display:none}.team{break-inside:avoid}}
+
+/* Améliorations responsive LEONI SMART KPI */
+nav{overflow-x:auto;flex-wrap:nowrap;max-width:100%;-webkit-overflow-scrolling:touch}
+nav button{white-space:nowrap;flex:0 0 auto}
+button,.btn{min-height:36px;touch-action:manipulation}
+input,select,textarea{max-width:100%}
+.card.tw,.tw{max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
+table{min-width:620px}
+@media(max-width:700px){
+ main{padding:8px}
+ header{padding:8px;gap:6px}
+ header b{font-size:15px}
+ .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+ .card{padding:9px}
+ .kpi b{font-size:20px}
+ .row{align-items:stretch}
+ .row>label{flex:1 1 135px}
+ .row>.btn{flex:0 0 auto}
+ canvas{height:180px}
+ .kw>.tw{min-width:0}
+ #kchart{min-width:0;flex-basis:100%}
+}
+@media(max-width:380px){.grid{grid-template-columns:1fr}.kpi b{font-size:19px}}
+
+</style></head><body>
+<header><b>LEONI SMART KPI</b><span id="cs" style="font-size:12px;background:#fff;padding:2px 8px;border-radius:10px;color:#888">● Local</span><nav id="nav"></nav>
+<button class="btn" onclick="toggleLang()" id="lb">AR</button><button class="btn" id="logoutBtn" onclick="logout()" hidden>Déconnexion</button></header>
+<main id="m"></main>
+<script>
+/* ===== calculations.js (module de formules configurable) ===== */
+const Calc={
+ cfg:{bonnes:'finition',zones:[0.15,0.25,0.35],status:'À VALIDER',heuresEq:7,kobj:137},
+ // Formule de la feuille : KOSU réalisé = (opérateurs × temps de production / pièces bonnes) × coefficient (confirmée par les valeurs manuscrites)
+ bonnes(r){const m=+r.cm||0,f=+r.cf||0;return this.cfg.bonnes==='montage'?m:this.cfg.bonnes==='min'?Math.min(m,f):f},
+ kosuRealise(eff,tps,bonnes,coef){return bonnes>0&&coef>0?eff*tps*coef/bonnes:null},
+ cible(eff,tps,coef,kobj){return eff>0&&tps>0&&coef>0&&kobj>0?eff*tps*coef/kobj:null}, // pièces à produire pour atteindre le KOSU objectif (inverse de la formule)
+ estArr(t){return+t>0}, // règle unique pour toutes les durées : décimale ≥ 0,3 → entier supérieur, sinon entier inférieur
+ arrondi(x){const n=Math.floor(x+1e-9);return Math.round((x-n)*1e6)/1e6>=0.3?n+1:n},
+ quantite(cible,t){return cible==null?null:this.estArr(t)?this.arrondi(cible):Math.ceil(cible-1e-9)},
+ officiel(c,eff,tps,kobj){return c&&+tps===60&&+eff===+c.eff&&+kobj===+(c.obj||137)&&+c.cad>0?+c.cad:null}, // Cadence/h de la feuille, jamais arrondie ni recalculée
+ objectif(c,eff,tps,kobj){return this.officiel(c,eff,tps,kobj)??this.quantite(this.cible(eff,tps,+c.coef,kobj),tps)},
+ objRow(eff,tps,coef,kobj,c){const o=this.officiel(c,eff,tps,kobj);if(o!=null)return String(o);const v=this.cible(eff,tps,coef,kobj);return v==null?'':this.estArr(tps)?String(this.arrondi(v)):v.toFixed(1)},
+ taux(obj,real){return(real&&obj)?obj/real*100:null},      // Taux = KOSU objectif / KOSU réalisé × 100
+ seuils(obj){return this.cfg.zones.map(z=>obj*(1+z))},       // 15 % / 25 % / 35 % lus sur la feuille
+ zone(obj,real){if(real==null||!obj)return null;const[s,r,p]=this.seuils(obj);return real<=obj?'TS':real<=s?'Superviseur':real<=r?'Res Seg':real<=p?'PSM':'PSM+'},
+ row(r,coef){const b=this.bonnes(r),k=this.kosuRealise(+r.eff,+r.tps,b,coef);return{bonnes:b,nc:(+r.nm||0)+(+r.nf||0),kosu:k,taux:this.taux(+r.kobj,k)}},
+ // Somme d'une colonne de la feuille (TOTAL). refOnly : ne compte que les lignes ayant une référence choisie.
+ somme(rows,k,refOnly){return Math.round(rows.reduce((a,r)=>a+((!refOnly||(r&&r.ref))&&+r[k]>0?+r[k]:0),0)*10)/10},
+ tests(){const t=[],ok=(n,c)=>t.push([n,c]);
+  ok('Seuils 169 → 194/211/228',this.seuils(169).map(Math.round).join()==='194,211,228');
+  ok('Seuils 135 → 155/169/182',this.seuils(135).map(Math.round).join()==='155,169,182');
+  ok('Taux 169/201 ≈ 84 %',Math.round(this.taux(169,201))===84);
+  ok('Division par zéro → null',this.kosuRealise(44,60,0,1)===null);
+  ok('Feuille 12/12 : 44×45×1,12/11 ≈ 201',Math.abs(this.kosuRealise(44,45,11,1.12)-201)<1.5);
+  ok('Feuille nuit : 44×60×0,92/18 ≈ 135',Math.round(this.kosuRealise(44,60,18,.92))===135);
+  ok('Réf 8111159 : cible 60 min ≈ cadence/h 3600/202',Math.abs(this.cible(44,60,.9258,137)-3600/202)<.1);
+  ok('Réf 8143381 (coef 1) : cible 60 min ≈ 19,3',Math.abs(this.cible(44,60,1,137)-19.27)<.01);
+  ok('Cible 45 min = 0,75 × cible 60 min',Math.abs(this.cible(44,45,1.05,137)-.75*this.cible(44,60,1.05,137))<1e-9);
+  ok('Coef absent → null',this.kosuRealise(44,60,10,0)===null);
+  ok('Arrondi : 13,1/13,2/13,29 → 13',[13.1,13.2,13.29].every(v=>this.arrondi(v)===13));
+  ok('Arrondi : 13,3/13,4/13,5/13,8 → 14',[13.3,13.4,13.5,13.8].every(v=>this.arrondi(v)===14));
+  ok('Arrondi : 25,3 et 25,9 → 26',this.arrondi(25.3)===26&&this.arrondi(25.9)===26);
+  ok('Entier exact conservé (14,0 → 14)',this.arrondi(14)===14);
+  ok('Toutes les durées (30, 37, 45, 50, 60) : 13,2 → 13 ; 13,3 → 14',[30,37,45,50,60].every(t=>this.quantite(13.2,t)===13&&this.quantite(13.3,t)===14));
+  ok('8143381 à 60 min : 19,27 → 19',this.quantite(this.cible(44,60,1,137),60)===19);
+  ok('8111159 à 45 min : 13,38 → 14',this.quantite(this.cible(44,45,.9258,137),45)===14);
+  const S=SEED();ok('73 références ; 44 op. × 60 min = Cadence/h de la feuille',S.length===73&&S.every(c=>this.objectif(c,44,60,137)===c.cad));
+  ok('Cohérence feuille : cadence/h et cadence équipe = temps de cycle',S.every(c=>Math.abs(3600/c.cyc-c.cad)<=.55&&Math.abs(25200/c.cyc-c.ce)<=1.6));
+  ok('Zone 150 vs obj 135 = Superviseur',this.zone(135,150)==='Superviseur');
+  ok('TOTAL objectifs 14+17+20+18+9+18+18+15 = 129',this.somme([14,17,20,18,9,18,18,15].map(o=>({ref:'x',obj:String(o)})),'obj',true)===129);
+  ok('TOTAL FX conformes 7+12+20+16+9+18+19+15 = 116',this.somme([7,12,20,16,9,18,19,15].map(v=>({ref:'x',cf:String(v)})),'cf')===116);
+  ok('TOTAL objectifs ignore une ligne sans référence et les cases vides',this.somme([{ref:'a',obj:'10'},{ref:'',obj:'5'},{ref:'b',obj:''}],'obj',true)===10);return t}};
+/* ===== database.js ===== */
+const DB={k:'leoni_smart_kpi_v1',d:null,
+ load(){try{this.d=JSON.parse(localStorage.getItem(this.k))}catch(e){}
+  if(!this.d)this.d={coefs:SEED(),sheets:{},audit:[]};
+  this.d.coefs.forEach(c=>{if(c.obj==null)c.obj=137;if(c.ref==='8121092 06'&&+c.ce===135)c.ce=136});},
+ save(a){
+  if(a){this.d.audit=this.d.audit||[];this.d.audit.push(new Date().toLocaleString('fr-FR')+' '+a);if(this.d.audit.length>500)this.d.audit=this.d.audit.slice(-500)}
+  try{localStorage.setItem(this.k,JSON.stringify(this.d));return true}
+  catch(e){alert('Stockage plein / indisponible : exportez une sauvegarde JSON.');return false}
+ },
+ coef(ref){const c=this.d.coefs.find(x=>x.ref===ref);return c?+c.coef:null}};
+/* Données lues sur la photo « Feuille de cadence P24 PPL AMC 11-2026 » (maj 15/12/2026).
+   Transcription visuelle partielle : TOUTES les lignes sont à valider ou à importer par CSV. */
+function SEED(){const D=`E|8111159 10|4.3043|4.3008|.9258|202|18|125
+E|8111160 10|4.3192|4.3208|.9226|203|18|124
+E|8111161 10|4.4308|4.4281|.8994|208|17|121
+E|8111162 10|4.4457|4.4481|.8963|209|17|121
+E|8115134 09|4.2113|4.2127|.9462|198|18|127
+E|8115135 09|4.2261|4.2227|.9429|198|18|127
+E|8115136 09|4.3378|4.3400|.9186|204|18|124
+E|8115137 09|4.3526|4.3500|.9155|204|18|123
+E|8122674 04|4.0707|4.0717|.9789|191|19|132
+E|8122675 04|3.9153|3.9117|1.0178|184|20|137
+E|8122676 04|4.1162|4.1117|.9681|193|19|130
+E|8122677 04|4.3253|4.3181|.9213|203|18|124
+E|8129190 03|3.8223|3.8236|1.0425|179|20|140
+M|8137835 02|4.1415|4.1426|.9622|194|19|130
+M|8137836 02|4.1761|4.1720|.9542|196|18|129
+M|8137837 02|4.1910|4.1926|.9508|197|18|128
+M|8137838 02|4.3230|4.3199|.9218|203|18|124
+M|8137839 02|4.3378|4.3399|.9186|204|18|124
+M|8139501 02|4.2777|4.2786|.9315|201|18|126
+M|8139502 02|4.3124|4.3086|.9241|202|18|125
+M|8139503 02|4.3272|4.3286|.9209|203|18|124
+M|8139504 02|4.4593|4.4559|.8936|209|17|120
+M|8139505 02|4.4742|4.4759|.8906|210|17|120
+M|8143379 01|3.7702|3.7702|1.0569|177|20|142
+M|8143380 01|3.6318|3.6311|1.0972|170|21|148
+M|8143381 01|3.9849|3.9802|1|187|19|135
+M|8143382 01|3.9029|3.9011|1.0210|183|20|138
+M|8143383 01|4.0348|4.0302|.9876|189|19|133
+M|8143384 01|3.9529|3.9511|1.0081|185|19|136
+M|8143385 01|4.1514|4.1475|.9599|195|18|129
+M|8143386 01|4.0657|4.0684|.9801|191|19|132
+M|8143387 01|4.0582|4.0594|.9819|190|19|132
+M|8143388 01|4.1856|4.1875|.9520|196|18|128
+M|8143389 01|4.0999|4.0984|.9719|192|19|131
+M|8143390 01|3.7751|3.7771|1.0556|177|20|142
+M|8143391 01|4.0355|4.0371|.9875|189|19|133
+M|8143392 01|4.0893|4.0871|.9745|192|19|131
+M|8143393 01|4.2021|4.2044|.9483|197|18|128
+M|8143394 01|4.2362|4.2344|.9407|199|18|127
+T|8115104 07|3.6172|3.6197|1.1016|170|21|148
+T|8115105 07|3.6518|3.6497|1.0912|171|21|147
+T|8115106 07|3.6666|3.6697|1.0868|172|21|146
+T|8115107 07|3.6486|3.6492|1.0922|171|21|147
+T|8115108 07|3.6831|3.6792|1.0820|173|21|146
+T|8115109 07|3.6979|3.6992|1.0776|174|21|145
+T|8115110 07|3.8301|3.8265|1.0404|180|20|140
+T|8115111 07|3.8450|3.8465|1.0364|180|20|140
+T|8115113 07|3.7740|3.7692|1.0559|177|20|142
+T|8115114 07|3.7888|3.7892|1.0518|178|20|142
+T|8115115 07|3.9209|3.9165|1.0163|184|20|137
+T|8115116 07|3.9358|3.9365|1.0125|185|19|136
+T|8115145 05|3.7339|3.7365|1.0672|175|21|144
+T|8121089 06|3.7919|3.7892|1.0509|178|20|142
+T|8121090 06|3.8067|3.8092|1.0468|179|20|141
+T|8121091 06|3.9388|3.9365|1.0117|185|19|136
+T|8121092 06|3.9536|3.9565|1.0079|186|19|136
+T|8122666 04|3.5333|3.5292|1.1278|166|22|152
+T|8122668 04|3.6998|3.6965|1.0771|174|21|145
+T|8130201 04|3.6218|3.6197|1.1002|170|21|148
+T|8130202 04|3.6565|3.6597|1.0898|172|21|147
+T|8130203 04|3.6713|3.6697|1.0854|172|21|146
+T|8130204 04|3.8034|3.8070|1.0477|178|20|142
+T|8130205 04|3.8182|3.8170|1.0436|179|20|141
+T|8135025 02|3.1246|3.1206|1.2753|147|25|172
+T|8135026 02|3.4911|3.4897|1.1414|164|22|154
+T|8135028 02|3.5432|3.5397|1.1247|166|22|152
+T|8135029 02|3.4414|3.4406|1.1579|161|22|156
+T|8135030 02|4.2911|4.2881|.9286|201|18|125
+T|8135031 02|4.2428|4.2390|.9392|199|18|127
+T|8135033 02|4.1981|4.2000|.9492|197|18|128
+T|8135034 02|3.5678|3.5676|1.1169|167|22|151
+T|8135035 02|3.7364|3.7349|1.0665|175|21|144
+T|8135036 02|3.6764|3.6758|1.0839|173|21|146`.split('\n'),F={E:'ELECTRIQUE',M:'MHEV',T:'THERMIQUE'};
+ return D.map(l=>{const[fa,ref,tg,ko,coef,cyc,cad,ce]=l.split('|');return{ref,fam:F[fa],tg:+tg,ko:+ko,coef:+coef,cyc:+cyc,cad:+cad,eff:44,ce:+ce,obj:137,verif:false}})}
+function SEEDold(){const r=(ref,fam,tg,ko,coef,cyc,cad)=>({ref,fam,tg,ko,coef,cyc,cad,eff:44,verif:false});
+return[r('8111159 10','ELECTRIQUE',4.3043,4.3008,.9258,202,18),r('8111160 10','ELECTRIQUE',4.3192,4.3208,.9226,203,18),
+r('8111161 10','ELECTRIQUE',4.4308,4.4281,.8994,208,17),r('8111162 10','ELECTRIQUE',4.4457,4.4481,.8963,209,17),
+r('8111134 09','ELECTRIQUE',4.2113,4.2127,.9462,198,18),r('8111135 09','ELECTRIQUE',4.2261,4.2227,.9429,198,18),
+r('8122674 04','ELECTRIQUE',4.0707,4.0717,.9789,191,19),r('8122675 04','ELECTRIQUE',3.9153,3.9117,1.0178,184,20),
+r('8137835 02','MHEV',4.1415,4.1426,.9622,194,19),r('8137836 02','MHEV',4.1761,4.1720,.9542,196,18),
+r('8143379 01','MHEV',3.7702,3.7702,1.0569,177,20),r('8143381 01','MHEV',3.9849,3.9802,1.0000,187,19),
+r('8115104 07','THERMIQUE',3.6172,3.6197,1.1016,170,21),r('8115105 07','THERMIQUE',3.6518,3.6497,1.0912,171,21),
+r('8130201 04','THERMIQUE',3.6218,3.6197,1.1002,170,21),r('8135036 02','THERMIQUE',3.6764,3.6758,1.0839,173,21)]}
+/* ===== i18n ===== */
+let L='fr';const T={fr:{suivi:'Suivi horaire',scan:'Scan FX',dash:'Tableau de bord',kosu:'KOSU Management',coef:'Liste des coefficients',set:'Paramètres',board:'Vue 3 équipes',calc:'Calculateur',rep:'Rapports',usr:'Utilisateurs',obj:'KOSU Objectif',real:'KOSU Réalisé',taux:'Taux de réalisation',prod:'Production totale',ops:"Nb d'opérateurs",ncp:'Pièces non conformes',cp:'Pièces conformes',inc:'Incidents',qrqc:'QRQC ouverts',tps:'Temps de production (min)',date:'Date',line:'Ligne',shift:'Équipe',sup:'Superviseur',save:'Enregistrer',add:'Ajouter',del:'Supprimer',search:'Rechercher',exp:'Exporter CSV',imp:'Importer CSV',nodata:'Aucune donnée saisie',m:'Matin',s:'Soir',n:'Nuit',alerts:'Alertes',pdf:'PDF / Imprimer',com:'Commentaires',sign:'Signature',goul:'Poste goulot',ost:'OST'},
+ar:{suivi:'التتبع بالساعة',scan:'مسح FX',dash:'لوحة القيادة',kosu:'تسيير KOSU',coef:'قائمة المعاملات',set:'الإعدادات',board:'لوحة الفرق الثلاثة',calc:'الحاسبة',rep:'التقارير',usr:'المستخدمون',obj:'هدف KOSU',real:'KOSU المحقق',taux:'نسبة التحقيق',prod:'الإنتاج الكلي',ops:'عدد العمال',ncp:'قطع غير مطابقة',cp:'قطع مطابقة',inc:'حوادث',qrqc:'QRQC مفتوحة',tps:'وقت الإنتاج (د)',date:'التاريخ',line:'الخط',shift:'الفريق',sup:'المشرف',save:'حفظ',add:'إضافة',del:'حذف',search:'بحث',exp:'تصدير CSV',imp:'استيراد CSV',nodata:'لا توجد بيانات',m:'صباح',s:'مساء',n:'ليل',alerts:'تنبيهات',pdf:'PDF / طباعة',com:'ملاحظات',sign:'التوقيع',goul:'المحطة الحرجة',ost:'OST'}};
+const t=k=>T[L][k]||k;
+function toggleLang(){L=L==='fr'?'ar':'fr';document.documentElement.lang=L;document.documentElement.dir=L==='ar'?'rtl':'ltr';lb.textContent=L==='fr'?'AR':'FR';nav();show(cur)}
+/* ===== app.js ===== */
+const SH={M:{k:'m',h:[['06-07',45],['07-08',60],['08-09',60],['09-10',60],['10-11',30],['11-12',60],['12-13',60],['13-14',50]]},
+ S:{k:'s',h:[['14-15',45],['15-16',60],['16-17',60],['17-18',60],['18-19',30],['19-20',60],['20-21',60],['21-22',50]]},
+ N:{k:'n',h:[['22-23',45],['23-00',60],['00-01',60],['01-02',60],['02-03',60],['03-04',60],['04-05',60],['05-06',50]]}};
+const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const f=(v,d=1)=>v==null||isNaN(v)?'—':(+v).toFixed(d);let cur='dash';
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const pages={dash,board,kosu,scan,suivi,calc,coef,rep,usr,set};
+function nav(){$('nav').innerHTML=Object.keys(pages).map(p=>`<button class="${p===cur?'on':''}" onclick="show('${p}')">${t(p)}</button>`).join('')}
+function show(p){cur=p;nav();$('m').innerHTML='';pages[p]()}
+function dl(name,txt,mime='text/csv'){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+txt],{type:mime+';charset=utf-8'}));a.download=name;a.click()}
+/* ---- dashboard.js ---- */
+function bars(id,labels,series,cols){const c=$(id);if(!c)return;const w=c.width=c.clientWidth*2,h=c.height=400,x=c.getContext('2d');x.font='22px sans-serif';
+ const mx=Math.max(1,...series.flat().filter(v=>v!=null)),n=labels.length,g=w/Math.max(n,1),bw=g/(series.length+1);x.fillStyle=getComputedStyle(document.body).color;
+ labels.forEach((l,i)=>{series.forEach((s,j)=>{if(s[i]==null)return;const bh=s[i]/mx*(h-60);x.fillStyle=cols[j];x.fillRect(i*g+bw/2+j*bw,h-30-bh,bw*.9,bh)});x.fillStyle=getComputedStyle(document.body).color;x.fillText(l,i*g+4,h-6)})}
+function allSheets(){return Object.values(DB.d.sheets)}
+function agg(list){let o={qo:0,obj:0,n:0,kr:null,krNum:0,krDen:0,kn:0,bon:0,nc:0,tps:0,eff:0,er:0,inc:0,qrqc:0,coefs:[],hours:[]};
+ list.forEach(s=>{if(!s||!Array.isArray(s.rows))return;o.inc+=+s.inc||0;o.qrqc+=+s.qrqc||0;(s.rows||[]).forEach(r=>{o.inc+=+r.ri||0;o.qrqc+=+r.rq||0;if(!r.ref&&!r.cf&&!r.cm)return;const c=DB.coef(r.ref),x=Calc.row(r,c);o.bon+=x.bonnes;o.nc+=x.nc;o.tps+=+r.tps||0;if(+r.eff){o.eff+=+r.eff;o.er++}
+  if(c!=null)o.coefs.push(c);
+  if(x.kosu!=null&&c!=null&&x.bonnes>0){o.krNum+=(+r.eff||0)*(+r.tps||0)*c;o.krDen+=x.bonnes;o.kn++;o.obj+=+r.kobj||+s.kobj||0}
+  o.qo+=+r.obj||0;o.hours.push([r.h,x.bonnes])})});
+ o.kr=o.krDen>0?o.krNum/o.krDen:null;return o}
+function dash(){const d=$('m'),dates=[...new Set(allSheets().map(s=>s.date))].sort();
+ d.innerHTML=`<div class="row"><label>${t('date')}<select id="fd" onchange="dashRender()"><option value="">Toutes</option>${dates.map(x=>`<option>${x}</option>`).join('')}</select></label>
+ <label>${t('line')}<input id="fl" oninput="dashRender()" size=6></label><label>Mois<select id="fm" onchange="dashRender()"><option value="">Tous</option>${[...new Set(dates.map(x=>x.slice(0,7)))].map(x=>`<option>${x}</option>`).join('')}</select></label><label>${t('shift')}<select id="fs" onchange="dashRender()"><option value="">Toutes</option><option value="M">${t('m')}</option><option value="S">${t('s')}</option><option value="N">${t('n')}</option></select></label><label>Référence<input id="fr" oninput="dashRender()" size=9></label><button class="btn" onclick="window.print()">${t('pdf')}</button></div><div id="dc"></div>`;dashRender()}
+function dashRender(){const fd=$('fd').value,fl=$('fl').value.trim(),fm=$('fm').value,fs=$('fs').value,fr=$('fr').value.trim().toLowerCase(),ss=allSheets().filter(s=>(!fd||s.date===fd)&&(!fl||s.line===fl)&&(!fm||s.date.startsWith(fm))&&(!fs||s.shift===fs)).map(s=>({...s,rows:s.rows.filter(r=>!fr||(r.ref||'').toLowerCase().includes(fr))})).filter(s=>s.rows.length);
+ if(!ss.length){$('dc').innerHTML=`<div class="card">${t('nodata')}. ${L==='fr'?'Saisissez une feuille dans « KOSU Management ».':'أدخل ورقة في تسيير KOSU.'}</div>`;return}
+ const a=agg(ss),objAvg=a.kn?a.obj/a.kn:null,real=a.kn?a.kr:null,tx=Calc.taux(objAvg,real),coefAvg=a.coefs.length?a.coefs.reduce((x,y)=>x+y,0)/a.coefs.length:null;
+ const K=(l,v)=>`<div class="card kpi"><small>${l}</small><b>${v}</b></div>`;
+ const al=[];ss.forEach(s=>{const b=agg([s]),o=b.kn?b.obj/b.kn:null,r=b.kn?b.kr:null,z=Calc.zone(o,r),id=`${s.date} L${s.line} ${t(s.shift)}`;
+  if(z==null)al.push(['o',`${id} : données KOSU manquantes`]);else if(z!=='TS')al.push([z==='Superviseur'?'o':'r',`${id} : KOSU ${f(r)} > objectif ${f(o)} (${z})`]);
+  if(b.bon+b.nc&&b.nc/(b.bon+b.nc)>.05)al.push(['r',`${id} : non-conformités ${f(b.nc/(b.bon+b.nc)*100)} %`]);if(+s.qrqc>0)al.push(['o',`${id} : ${s.qrqc} QRQC ouvert(s)`])});
+ $('dc').innerHTML=`<div class="grid">${K(t('obj'),f(objAvg))}${K(t('real'),f(real))}${K(t('taux'),f(tx)+' %')}${K(t('prod'),a.bon+a.nc)}${K('Quantité objectif (pièces)',a.qo)}${K(t('cp'),a.bon)}${K(t('ncp'),a.nc)}${K(t('ops'),a.er?f(a.eff/a.er,0):'—')}${K(t('tps'),a.tps)}${K('Coefficient',f(coefAvg,3))}${K(t('inc'),a.inc)}${K(t('qrqc'),a.qrqc)}</div>
+ <div class="card"><b>${t('alerts')}</b>${al.length?al.map(x=>`<div class="al ${x[0]}">${esc(x[1])}</div>`).join(''):'<div class="al g">Aucune alerte</div>'}</div>
+ <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(280px,1fr))"><div class="card"><b>KOSU Objectif vs Réalisé (par feuille)</b><canvas id="c1"></canvas></div>
+ <div class="card"><b>Production conforme par heure</b><canvas id="c2"></canvas></div>
+ <div class="card"><b>Comparaison Matin / Soir / Nuit (KOSU obj. vs réalisé)</b><canvas id="c3"></canvas></div><div class="card"><b>Suivi journalier</b><canvas id="c4"></canvas></div><div class="card"><b>Suivi mensuel</b><canvas id="c5"></canvas></div><div class="card"><b>Performance par ligne (KOSU obj. vs réalisé)</b><canvas id="c6"></canvas></div><div class="card"><b>Performance par référence (KOSU obj. vs réalisé)</b><canvas id="c7"></canvas></div></div>`;
+ const lab=ss.map(s=>`${s.date.slice(5)} ${t(s.shift)[0]}`),ob=ss.map(s=>{const b=agg([s]);return b.kn?b.obj/b.kn:null}),re=ss.map(s=>{const b=agg([s]);return b.kn?b.kr:null});
+ bars('c1',lab,[ob,re],['#2e9e4f','#0b3d91']);const hrs={};a.hours.forEach(([h,b])=>hrs[h]=(hrs[h]||0)+b);bars('c2',Object.keys(hrs),[Object.values(hrs)],['#f2a100']);
+ const G=kf=>{const g={};ss.forEach(s=>(g[kf(s)]=g[kf(s)]||[]).push(s));const ks=Object.keys(g).sort(),A=ks.map(k=>agg(g[k]));return[ks,A.map(x=>x.kn?x.obj/x.kn:null),A.map(x=>x.kn?x.kr:null)]},C=['#2e9e4f','#0b3d91'],SN={M:'Matin',S:'Soir',N:'Nuit'};
+ [['c3',s=>SN[s.shift]],['c4',s=>s.date.slice(5)],['c5',s=>s.date.slice(0,7)],['c6',s=>'L'+s.line]].forEach(([id,kf])=>{const[k,o,r]=G(kf);bars(id,k,[o,r],C)});
+ const R={};ss.forEach(s=>s.rows.forEach(r=>{const c=DB.coef(r.ref),b=Calc.bonnes(r);if(!r.ref||c==null||!b)return;const g=R[r.ref]=R[r.ref]||{n:0,d:0,o:0};g.n+=(+r.eff||0)*(+r.tps||0)*c;g.d+=b;g.o=+s.kobj||g.o}));
+ const rk=Object.keys(R).sort();bars('c7',rk.map(x=>x.slice(3)),[rk.map(x=>R[x].o||null),rk.map(x=>R[x].d?R[x].n/R[x].d:null)],C)}
+/* ---- KOSU sheet ---- */
+let sk=null;function key(d,l,s){return d+'|'+l+'|'+s}
+function kosu(){const d=$('m');d.innerHTML=`<div class="card"><div class="row"><label>${t('date')}<input type="date" id="kd" value="${today()}"></label><label>${t('line')}<input id="kl" size=4 value="1"></label>
+ <label>${t('shift')}<select id="ks"><option value="M">${t('m')}</option><option value="S">${t('s')}</option><option value="N">${t('n')}</option></select></label>
+ <button class="btn p" onclick="openSheet()">Ouvrir / créer</button></div>
+ <div class="row"><b>Fiches enregistrées :</b><span>${Object.keys(DB.d.sheets).length}</span><button class="btn" onclick="expSheets()">${t('exp')}</button></div></div><div id="sh"></div>`}
+function openSheet(){const date=$('kd').value,line=$('kl').value.trim(),sh=$('ks').value;if(!date||!line)return alert('Date et ligne obligatoires');
+ sk=key(date,line,sh);if(!DB.d.sheets[sk])DB.d.sheets[sk]={date,line,shift:sh,sup:'',lead:'',psm:'',rs:'',goul:'',kobj:String(Calc.cfg.kobj||''),ost:'',inc:0,qrqc:0,com:'',sign:'',rows:SH[sh].h.map(([h,tp])=>({h,ref:'',tps:tp,obj:'',eff:44,cm:'',cf:'',nm:'',nf:'',kobj:''}))};drawSheet()}
+let colsOn=false;
+// Couleur = zone KOSU du projet (mêmes seuils que la barre OST/TS sous la feuille)
+const BC={TS:'#7fcf8b',Superviseur:'#f4e04d','Res Seg':'#f6a93b',PSM:'#e04b4b','PSM+':'#e04b4b'};
+function hourData(s){return s.rows.map(r=>{const c=DB.coef(r.ref),k=c==null?null:Calc.row({...r,kobj:s.kobj},c).kosu,tx=k==null?null:Calc.taux(+s.kobj,k);return{h:r.h,tx,z:tx==null?null:Calc.zone(+s.kobj,k)}})}
+function hourChart(d){const X=42,Y=24,H=220,W=480,g=(W-X-6)/d.length,y=v=>Y+H-H*v/100;
+ let o='';for(let v=0;v<=100;v+=20)o+=`<line x1="${X}" x2="${W-4}" y1="${y(v)}" y2="${y(v)}" stroke="currentColor" opacity=".15"/><text x="${X-6}" y="${y(v)+4}" text-anchor="end">${v}%</text>`;
+ d.forEach((b,i)=>{const cx=X+g*(i+.5);o+=`<text x="${cx}" y="${Y+H+16}" text-anchor="middle">${b.h}</text>`;if(b.tx==null)return;const v=Math.min(100,b.tx);
+  o+=`<rect x="${cx-g*.32}" y="${y(v)}" width="${g*.64}" height="${H*v/100}" rx="3" fill="${BC[b.z]}"><title>${b.h} : ${Math.round(b.tx)} %</title></rect><text x="${cx}" y="${y(v)-5}" text-anchor="middle" font-weight="700">${Math.round(b.tx)}%</text>`});
+ const L=[['#6f9bd6','OST'],[BC.TS,'Bon (TS)'],[BC.Superviseur,'Moyen'],[BC['Res Seg'],'Faible'],[BC.PSM,'Très faible']];
+ return`<div style="text-align:center;font-weight:700">RENDEMENT PAR HEURE</div><svg viewBox="0 0 ${W} ${Y+H+24}" direction="ltr" style="width:100%;height:auto;font-size:11px" fill="currentColor" role="img" aria-label="Rendement par heure">${o}</svg><div style="display:flex;flex-wrap:wrap;gap:10px;justify-content:center;font-size:12px">${L.map(([c,n])=>`<span><i style="display:inline-block;width:10px;height:10px;background:${c};margin-inline-end:4px"></i>${n}</span>`).join('')}</div>`}
+function drawSheet(){const s=DB.d.sheets[sk],refs=DB.d.coefs.map(c=>c.ref);
+ $('sh').innerHTML=`<div class="card"><div class="row">
+ <label>${t('sup')}<input data-f="sup" value="${esc(s.sup)}"></label><label>Chef d'équipe<input data-f="lead" value="${esc(s.lead)}"></label><label>Responsable Segment<input data-f="rs" value="${esc(s.rs)}"></label><label>PSM<input data-f="psm" value="${esc(s.psm)}"></label>
+ <label>${t('goul')}<input data-f="goul" value="${esc(s.goul)}" size=6></label><label>${t('obj')}<input type="number" data-f="kobj" value="${esc(s.kobj)}" style="width:80px"></label></div>
+ <button class="btn" onclick="colsOn=!colsOn;drawSheet()">${colsOn?'Masquer':'Afficher'} les colonnes secondaires</button>
+ <style>.kw{display:flex;flex-wrap:wrap;gap:12px;align-items:stretch}.kw>.tw{flex:3 1 560px;min-width:0}#kchart{flex:2 1 360px;min-width:0}#sh table.hc tr>:nth-child(6),#sh table.hc tr>:nth-child(8),#sh table.hc tr>:nth-child(9),#sh table.hc tr>:nth-child(n+13){display:none}
+ #sh tr.tot th{border-top:2px solid var(--pri);padding:6px 5px}#sh tr.tot th.big{font-size:26px;font-weight:800;line-height:1.1;color:#0b3d91}#sh tr.tot th:first-child{font-size:15px;text-transform:uppercase;letter-spacing:.5px}
+ .tot-m{display:none;flex:1 1 100%;gap:10px}.tot-m>div{flex:1;background:var(--card);border:1px solid var(--br);border-left:5px solid var(--pri);border-radius:8px;padding:8px 12px}.tot-m small{display:block;color:var(--mut);text-transform:uppercase;font-weight:600}.tot-m b{font-size:30px;font-weight:800;line-height:1.1}
+ @media(max-width:700px){.tot-m{display:flex}#sh tr.tot th.big{font-size:20px}}</style>
+ <div class="kw"><div class="tw"><table class="${colsOn?'':'hc'}"><tr><th>Référence<th>Horaire<th>TPS prod<th>Objectif<th>Effectif<th>Conf. montage<th>Conf. finition<th>NC montage<th>NC finition<th>COEF<th>KOSU réalisé<th>Taux %<th>Incidents<th>QRQC<th>Commentaire</tr>
+ ${s.rows.map((r,i)=>`<tr id="r${i}"><td><select data-i="${i}" data-k="ref"><option value="">—</option>${refs.map(x=>`<option ${x===r.ref?'selected':''}>${esc(x)}</option>`).join('')}</select><td>${r.h}`+
+ ['tps','obj','eff','cm','cf','nm','nf'].map(k=>`<td><input type="number" min="0" data-i="${i}" data-k="${k}" value="${esc(r[k])}">`).join('')+`<td id="co${i}"><td id="kr${i}"><td id="tx${i}"><td><input type="number" min="0" data-i="${i}" data-k="ri" value="${esc(r.ri)}" style="width:50px"><td><input type="number" min="0" data-i="${i}" data-k="rq" value="${esc(r.rq)}" style="width:50px"><td><input data-i="${i}" data-k="rc" value="${esc(r.rc)}" style="width:160px"></tr>`).join('')}
+ <tr class="tot"><th>Total<th><th><th class="big" id="tobj"><th><th id="tcm"><th class="big" id="tcf"><th id="tnm"><th id="tnf"><th><th id="tk"><th id="tt"><th><th><th></tr></table></div>
+ <div class="tot-m"><div><small>Total objectifs</small><b id="tmo">0</b></div><div><small>Total conformes</small><b id="tmc">0</b></div></div>
+ <div class="card" id="kchart"></div></div>
+ <div class="z"><div class="zb">OST</div><div class="zg" id="z1">TS</div><div class="zy" id="z2">Superviseur +15 %</div><div class="zo" id="z3">Res Seg +25 %</div><div class="zr" id="z4">PSM +35 %</div></div>
+ <div class="row"><label>${t('inc')} officiels<input type="number" min=0 data-f="inc" value="${s.inc}" style="width:80px"></label><label>${t('qrqc')}<input type="number" min=0 data-f="qrqc" value="${s.qrqc}" style="width:80px"></label>
+ <label style="flex:1">${t('com')}<textarea data-f="com" rows=2>${esc(s.com)}</textarea></label><label>${t('sign')}<input data-f="sign" value="${esc(s.sign)}"></label></div>
+ <button class="btn p" onclick="saveSheet()">${t('save')}</button> <button class="btn d" onclick="delSheet()">${t('del')}</button> <button class="btn" onclick="expSheets(sk)">${t('exp')}</button> <button class="btn" onclick="window.print()">${t('pdf')}</button></div>`;
+ $('sh').oninput=e=>{const x=e.target;if(x.dataset.f)s[x.dataset.f]=x.value;else if(x.dataset.i){s.rows[+x.dataset.i][x.dataset.k]=x.value;if(x.dataset.k==='obj')s.rows[+x.dataset.i].objAuto=false}if(x.dataset.f==='kobj')s.rows.forEach(r=>r.kobj=s.kobj);recalc()};
+ s.rows.forEach(r=>r.kobj=s.kobj);recalc()}
+function recalc(){const s=DB.d.sheets[sk];let se=0,sb=0,st=0,sc=0;s.rows.forEach((r,i)=>{const c=DB.coef(r.ref);if((r.obj===''||r.obj==null||r.objAuto===true)&&c!=null&&+s.kobj>0&&+r.tps>0&&+r.eff>0){r.obj=Calc.objRow(+r.eff,+r.tps,c,+s.kobj,DB.d.coefs.find(x=>x.ref===r.ref));r.objAuto=true;const el=document.querySelector('[data-i="'+i+'"][data-k="obj"]');if(el&&document.activeElement!==el)el.value=r.obj}const x=Calc.row(r,c??0);
+ $('co'+i).textContent=c==null?'—':f(c,4);$('kr'+i).textContent=c==null?'—':f(x.kosu);$('tx'+i).textContent=c==null?'—':f(x.taux,0)+' %';
+ if(c!=null&&x.bonnes){se+=(+r.eff||0)*(+r.tps||0);sb+=x.bonnes/c}st+=+r.tps||0});
+ $('kchart').innerHTML=hourChart(hourData(s));
+ const tk=sb?se/sb:null;$('tk').textContent=f(tk);$('tt').textContent=Calc.taux(+s.kobj,tk)==null?'—':f(Calc.taux(+s.kobj,tk),0)+' %';updateTotals(s);
+ const o=+s.kobj;if(o){const q=Calc.seuils(o);$('z1').textContent='TS ≤ '+f(o,0);$('z2').textContent='≤ '+f(q[0],0);$('z3').textContent='≤ '+f(q[1],0);$('z4').textContent='≤ '+f(q[2],0)}}
+/* ---- Ligne TOTAL : recalculée à chaque recalc() (modification d'un objectif, ajout/retrait d'une référence, KOSU objectif) ---- */
+function updateTotals(s){const R=s.rows,v={tobj:Calc.somme(R,'obj',true),tcm:Calc.somme(R,'cm'),tcf:Calc.somme(R,'cf'),tnm:Calc.somme(R,'nm'),tnf:Calc.somme(R,'nf')};
+ Object.keys(v).forEach(k=>{const e=$(k);if(e)e.textContent=v[k]});
+ const a=$('tmo'),b=$('tmc');if(a)a.textContent=v.tobj;if(b)b.textContent=v.tcf}
+function saveSheet(){DB.save('fiche '+sk);alert('Fiche enregistrée')}
+function delSheet(){if(confirm('Supprimer cette fiche ?')){delete DB.d.sheets[sk];DB.save('suppr '+sk);$('sh').innerHTML=''}}
+/* ---- reports.js ---- */
+function expSheets(only){const H=['date','ligne','equipe','superviseur','horaire','reference','tps','objectif','effectif','conf_montage','conf_finition','nc_montage','nc_finition','coef','kosu_realise','taux_pct','incidents','qrqc','commentaires'];
+ const out=[H.join(';')];Object.entries(DB.d.sheets).filter(([k])=>!only||k===only).forEach(([k,s])=>s.rows.forEach(r=>{const c=DB.coef(r.ref),x=Calc.row({...r,kobj:s.kobj},c??0);
+ out.push([s.date,s.line,s.shift,s.sup,r.h,r.ref,r.tps,r.obj,r.eff,r.cm,r.cf,r.nm,r.nf,c??'',c==null?'':f(x.kosu,2),c==null?'':f(x.taux,1),s.inc,s.qrqc,(s.com||'').replace(/[\n;]/g,' ')].join(';'))}));dl('kosu_rapport.csv',out.join('\n'))}
+/* ---- coefficients ---- */
+function coef(){$('m').innerHTML=`<div class="warn">73 références lues sur la Feuille de cadence (maj 15/12/2026). Colonnes : temps goulot (s), 2e temps (col. « Kosu objectif (min) » de la feuille), coefficient, temps de cycle (s), cadence/h, cadence équipe. La colonne Contrôle signale toute valeur incohérente avec les autres (coef = Tréf/temps, cycle = 187/coef, cadence/h = 3600/cycle, cadence équipe ≈ 7 × cadence/h). Corrigez avec ✎ si besoin.</div>
+ <div class="row"><label>${t('search')}<input id="cq" oninput="coefRows()"></label><label>Famille<select id="cf2" onchange="coefRows()"><option value="">Toutes</option><option>ELECTRIQUE</option><option>MHEV</option><option>THERMIQUE</option></select></label>
+ <button class="btn p" onclick="editCoef(-1)">${t('add')}</button><button class="btn" onclick="expCoef()">${t('exp')}</button><label class="btn">${t('imp')}<input type="file" accept=".csv" class="hide" onchange="impCoef(this.files[0])"></label></div>
+ <div id="ce"></div><div class="card tw"><table id="ct"></table></div>`;coefRows()}
+const CH=['ref','fam','tg','ko','coef','cyc','cad','eff','ce','obj'];
+function coefRows(){const q=$('cq').value.toLowerCase(),fa=$('cf2').value;
+ $('ct').innerHTML='<tr><th>Référence<th>Famille<th>Temps moyen goulot (s)<th>KOSU obj. (min)<th>Coefficient<th>Temps cycle (s)<th>Cadence/h<th>Effectif KOSU<th>Cadence équipe<th>KOSU objectif officiel<th>Contrôle<th></tr>'+
+ DB.d.coefs.map((c,i)=>({c,i})).filter(({c})=>(!q||(c.ref+c.fam).toLowerCase().includes(q))&&(!fa||c.fam===fa)).map(({c,i})=>`<tr>${CH.map(k=>`<td>${esc(c[k])}`).join('')}<td>${chk(c)}<td><button class="btn" onclick="editCoef(${i})">✎</button> <button class="btn d" onclick="delCoef(${i})">✕</button></tr>`).join('')}
+function editCoef(i){const c=i<0?{ref:'',fam:'ELECTRIQUE',tg:'',ko:'',coef:'',cyc:'',cad:'',eff:44,obj:137}:DB.d.coefs[i];
+ $('ce').innerHTML=`<div class="card"><div class="row">${CH.map(k=>`<label>${k}<input id="e_${k}" value="${esc(c[k])}" size=9></label>`).join('')}<button class="btn p" onclick="saveCoef(${i})">${t('save')}</button></div></div>`}
+function saveCoef(i){const o={};CH.forEach(k=>o[k]=$('e_'+k).value.trim().replace(',','.'));o.ref=o.ref;if(!o.ref||isNaN(+o.coef)||+o.coef<=0)return alert('Référence et coefficient (>0) obligatoires');
+ if(i<0){if(DB.d.coefs.some(c=>c.ref===o.ref))return alert('Référence déjà existante');DB.d.coefs.push(o)}else DB.d.coefs[i]=o;DB.save('coef '+o.ref);$('ce').innerHTML='';coefRows()}
+function delCoef(i){if(confirm('Supprimer ?')){DB.d.coefs.splice(i,1);DB.save('suppr coef');coefRows()}}
+function expCoef(){dl('coefficients.csv',[CH.join(';'),...DB.d.coefs.map(c=>CH.map(k=>c[k]).join(';'))].join('\n'))}
+function impCoef(file){if(!file)return;const r=new FileReader();r.onload=()=>{const ls=r.result.replace(/^\ufeff/,'').split(/\r?\n/).filter(Boolean);const sep=ls[0].includes(';')?';':',';let n=0,bad=0;
+ ls.slice(1).forEach(l=>{const p=l.split(sep).map(x=>x.trim().replace(',','.'));const o={};CH.forEach((k,j)=>o[k]=p[j]??'');if(!o.ref||isNaN(+o.coef)||+o.coef<=0){bad++;return}const ix=DB.d.coefs.findIndex(c=>c.ref===o.ref);ix<0?DB.d.coefs.push(o):DB.d.coefs[ix]=o;n++});
+ DB.save('import csv '+n);alert(`${n} importées, ${bad} ignorées. Colonnes attendues : ${CH.join(';')}`);coefRows()};r.readAsText(file)}
+/* ---- settings ---- */
+function set(){const tr=Calc.tests();$('m').innerHTML=`<div class="card"><span class="tag" style="background:#f2a100">À VALIDER</span> <b>Paramètres de formule</b>
+ <p>Formule imprimée sur la feuille : <code>KOSU réalisé = opérateurs × temps de production × coefficient / pièces bonnes</code> (lecture de la formule imprimée, confirmée par les chiffres manuscrits : 44×45×1,12/11 = 201 ; 44×60×0,92/18 = 135). Cible de pièces = opérateurs × temps × coefficient / KOSU objectif ; <code>Taux = KOSU objectif / KOSU réalisé × 100</code>. Seuils de zones : objectif +15 % / +25 % / +35 %. Un KOSU plus bas est meilleur.</p>
+ <label>Pièces bonnes = <select onchange="Calc.cfg.bonnes=this.value;saveCfg()"><option value="finition">Conformes finition</option><option value="montage">Conformes montage</option><option value="min">Minimum montage/finition</option></select></label>
+ <p class="warn">Les photos ne permettent pas de confirmer quelle colonne compte comme « pièces bonnes ». Résultats non officiels tant que non validé.</p></div>
+ <div class="card"><b>Tests de calcul</b>${tr.map(([n,c])=>`<div class="al ${c?'g':'r'}">${c?'✔':'✘'} ${n}</div>`).join('')}</div>
+ <div class="card"><b>Sauvegarde</b><div class="row"><button class="btn" onclick="dl('sauvegarde.json',JSON.stringify(DB.d),'application/json')">Exporter JSON</button><label class="btn">Restaurer<input type="file" accept=".json" class="hide" onchange="restore(this.files[0])"></label></div>
+ <small>Dernières actions : ${DB.d.audit.slice(-5).reverse().map(esc).join(' · ')||'—'}</small></div>
+ <div class="card"><b>Horaires par équipe</b> <small>(une ligne par créneau : HH-HH,minutes — appliqué aux nouvelles fiches ; les fiches existantes ne changent pas)</small><div class="row">${['M','S','N'].map(x=>`<label>${SC[x][0]}<textarea id="h_${x}" rows=9 cols=14>${SH[x].h.map(a=>a.join(',')).join('\n')}</textarea></label>`).join('')}</div><button class="btn p" onclick="saveHours()">${t('save')}</button></div>`;document.querySelector('select').value=Calc.cfg.bonnes}
+function saveCfg(){DB.d.cfg=Calc.cfg;DB.save('config formule')}
+function restore(file){if(!file)return;const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(!d.coefs||!d.sheets)throw 0;DB.d=d;DB.save('restauration');alert('Restauré');show('dash')}catch(e){alert('Fichier invalide')}};r.readAsText(file)}
+/* ---- board : vue verticale des 3 équipes (modèle papier KOSU line Management) ---- */
+const SC={M:['Équipe Matin','#e08a00'],S:['Équipe Soir','#7b3fb0'],N:['Équipe Nuit','#1f3a6e']},ZC={TS:'#2e9e4f',Superviseur:'#d4b800','Res Seg':'#e08a00',PSM:'#d62828','PSM+':'#8b0000'};
+function board(){const ds=[...new Set(allSheets().map(s=>s.date))].sort(),ms=[...new Set(ds.map(x=>x.slice(0,7)))];
+ $('m').innerHTML=`<div class="card"><div class="row"><label>Mois<select id="bm" onchange="boardMonth()"><option value="">—</option>${ms.map(x=>`<option>${x}</option>`).join('')}</select></label><label>${t('date')}<input type="date" id="bd" value="${ds[ds.length-1]||today()}" onchange="boardRender()"></label><label>${t('line')}<input id="bl" size=4 oninput="boardRender()"></label><label>${t('shift')}<select id="bs" onchange="boardRender()"><option value="">Toutes</option><option value="M">${t('m')}</option><option value="S">${t('s')}</option><option value="N">${t('n')}</option></select></label><label>Référence<input id="br" size=9 oninput="boardRender()"></label><button class="btn" onclick="boardXls()">Excel</button><button class="btn" onclick="window.print()">${t('pdf')}</button></div></div><div id="bp"></div>`;boardRender()}
+function boardMonth(){const m=$('bm').value,ds=[...new Set(allSheets().map(s=>s.date))].filter(x=>x.startsWith(m)).sort();if(m&&ds.length)$('bd').value=ds[ds.length-1];boardRender()}
+function boardRender(){const d=$('bd').value,fl=$('bl').value.trim(),fs=$('bs').value,fr=$('br').value.trim().toLowerCase();
+ const lines=fl?[fl]:[...new Set(allSheets().filter(s=>s.date===d).map(s=>s.line))].sort();
+ if(!lines.length){$('bp').innerHTML=`<div class="card">${t('nodata')} (${esc(d)}). Saisissez une fiche dans « KOSU Management » ou indiquez une ligne.</div>`;return}
+ let h='';lines.forEach(l=>['M','S','N'].filter(x=>!fs||x===fs).forEach(sh=>h+=panel(d,l,sh,fr)));$('bp').innerHTML=h}
+function strip(o,k,has){if(!o)return'—';const lo=.7*o,hi=1.4*o,p=v=>(v-lo)/(hi-lo)*100,bg=`linear-gradient(90deg,#6f9bd6 0 ${p(.85*o)}%,#7fcf8b 0 ${p(o)}%,#f4e04d 0 ${p(1.15*o)}%,#f6a93b 0 ${p(1.25*o)}%,#e04b4b 0)`;
+ return`<div style="position:relative;width:170px;height:16px;background:${bg};border-radius:3px">${has?`<i style="position:absolute;left:${Math.max(0,Math.min(98,p(k)))}%;top:-3px;width:4px;height:22px;background:#000;border:1px solid #fff"></i>`:''}</div>`}
+function panel(d,l,sh,fr){const k=key(d,l,sh),s=DB.d.sheets[k],[nm,col]=SC[sh];
+ let h=`<section class="card team" style="border-top:6px solid ${col}"><div class="row" style="justify-content:space-between"><b style="color:${col};font-size:16px">${nm} — ${t('line')} ${esc(l)} — ${esc(d)}</b>`;
+ if(!s)return h+`</div><p>${t('nodata')}</p><button class="btn p" onclick="newSheet('${esc(d)}','${esc(l)}','${sh}')">Créer la fiche</button></section>`;
+ const o=+s.kobj;let se=0,sb=0,tb=0,tn=0,tp=0;
+ const tr=s.rows.filter(r=>!fr||(r.ref||'').toLowerCase().includes(fr)).map(r=>{const c=DB.coef(r.ref),x=Calc.row({...r,kobj:o},c??0),has=c!=null&&x.kosu!=null;if(has){se+=(+r.eff||0)*(+r.tps||0);sb+=x.bonnes/c}tb+=x.bonnes;tn+=x.nc;tp+=+r.tps||0;
+  return`<tr><td>${r.h}<td>${esc(r.ref)||'—'}<td>${esc(r.tps)}<td>${esc(r.obj)}<td>${esc(r.cm)}<td>${esc(r.cf)}<td>${esc(r.nm)}<td>${esc(r.nf)}<td>${esc(r.eff)}<td>${c==null?'—':f(c,3)}<td><b>${has?f(x.kosu):'—'}</b><td>${has?f(x.taux,0)+' %':'—'}<td>${strip(o,x.kosu,has)}<td>${esc(r.ri)}<td>${esc(r.rq)}<td style="text-align:left">${esc(r.rc)}</tr>`}).join('');
+ const tk=sb?se/sb:null,tx=Calc.taux(o,tk),z=Calc.zone(o,tk),q=o?Calc.seuils(o):[];
+ h+=`<span>${z?`<span class="chip" style="background:${ZC[z]}">${z}</span> `:''}KOSU obj. <b>${f(o||null)}</b> · réalisé <b>${f(tk)}</b> · taux <b>${f(tx,0)} %</b> · conformes <b>${tb}</b> · NC <b>${tn}</b></span></div>
+ <div class="body"><div class="zv"><div style="background:#6f9bd6">OST <small>(bande indicative)</small></div><div class="${z==='TS'?'cur':''}" style="background:#7fcf8b">TS ≤ ${f(o||null,0)}</div><div class="${z==='Superviseur'?'cur':''}" style="background:#f4e04d">Superviseur ≤ ${o?f(q[0],0):'—'}</div><div class="${z==='Res Seg'?'cur':''}" style="background:#f6a93b">Res Seg ≤ ${o?f(q[1],0):'—'}</div><div class="${z&&z.startsWith('PSM')?'cur':''}" style="background:#e04b4b;color:#fff">PSM ≤ ${o?f(q[2],0):'—'}</div></div>
+ <div class="tw"><table><tr><th>Horaire<th>Réf.<th>TPS<th>Obj.<th>Montage conf.<th>Finition conf.<th>Montage NC<th>Finition NC<th>Effectif<th>COEF<th>KOSU réalisé<th>Taux<th>Zone<th>Incid.<th>QRQC<th>Commentaire</tr>${tr}</table></div></div>
+ <p>${t('sup')} : ${esc(s.sup)||'—'} · Chef d'équipe : ${esc(s.lead)||'—'} · Resp. Segment : ${esc(s.rs)||'—'} · PSM : ${esc(s.psm)||'—'} · ${t('goul')} : ${esc(s.goul)||'—'}<br>${t('inc')} officiels : <b>${esc(s.inc)}</b> · ${t('qrqc')} : <b>${esc(s.qrqc)}</b> · ${t('com')} : ${esc(s.com)||'—'} · ${t('sign')} : ${esc(s.sign)||'—'}</p>
+ <button class="btn p" onclick="editSheet('${esc(k)}')">Modifier</button> <button class="btn d" onclick="delTeam('${esc(k)}')">${t('del')}</button> <button class="btn" onclick="expSheets('${esc(k)}')">CSV</button></section>`;return h}
+function editSheet(k){if(!can('sheets'))return alert('Droit insuffisant');show('kosu');sk=k;drawSheet()}
+function newSheet(d,l,sh){if(!can('sheets'))return alert('Droit insuffisant');show('kosu');$('kd').value=d;$('kl').value=l;$('ks').value=sh;openSheet()}
+function delTeam(k){if(!can('sheets'))return alert('Droit insuffisant');if(confirm('Supprimer cette fiche ?')){delete DB.d.sheets[k];DB.save('suppr '+k);boardRender()}}
+function boardXls(){const tb=[...document.querySelectorAll('.team table')].map(x=>x.outerHTML.replace(/<div style="position:relative.*?<\/div>/g,'')).join('<br>');if(!tb)return alert(t('nodata'));dl('kosu_equipes.xls',tb,'application/vnd.ms-excel')}
+function saveHours(){if(!can('cfg'))return alert('Droit insuffisant');const out={};for(const x of['M','S','N']){const h=$('h_'+x).value.split('\n').map(l=>l.trim()).filter(Boolean).map(l=>l.split(',').map(v=>v.trim()));if(!h.length||h.some(([a,b])=>!/^\d\d-\d\d$/.test(a)||!(+b>0&&+b<=60)))return alert('Format invalide ('+SC[x][0]+') : HH-HH,minutes (1 à 60)');out[x]=h.map(([a,b])=>[a,+b])}
+ ['M','S','N'].forEach(x=>SH[x].h=out[x]);DB.d.hours=out;DB.save('horaires');alert('Horaires enregistrés (nouvelles fiches)')}
+/* ---- calculateur KOSU / cadence + contrôle de cohérence de la liste ---- */
+function chk(c){const R=DB.d.coefs.find(x=>+x.coef===1),T=R?+R.tg:0,Cy=R?+R.cyc:0;if(!T)return'—';const k=+c.coef,p=[],H=Calc.cfg.heuresEq||7;
+ if(!(k>0))p.push('coef');else{if(Math.abs(T/k-c.tg)>.003)p.push('temps ≠ Tréf/coef');if(Cy&&Math.abs(Cy/k-c.cyc)>1.2)p.push('cycle ≠ '+Cy+'/coef')}
+ if(+c.cyc&&Math.abs(3600/c.cyc-c.cad)>.55)p.push('cadence/h');if(+c.cyc&&+c.ce&&Math.abs(H*3600/c.cyc-c.ce)>1.6)p.push('cad. équipe');
+ return p.length?`<span class="chip" style="background:#d62828" title="${p.join(', ')}">⚠ ${p.join(', ')}</span>`:'<span class="chip" style="background:#2e9e4f">✔</span>'}
+function calc(){const rs=DB.d.coefs.map(c=>c.ref);calcRun.l=null;
+ $('m').innerHTML=`<div class="card"><b>Calculateur KOSU / cadence</b> <span class="tag" style="background:#f2a100">À VALIDER</span>
+ <div class="row"><label>Référence<input id="cr" list="crl" oninput="calcRun()" placeholder="rechercher…"></label><datalist id="crl">${rs.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
+ <label>Durée (min)<select onchange="$('ct2').value=this.value;calcRun()"><option>30</option><option>45</option><option>50</option><option selected>60</option></select></label><label>Durée libre<input id="ct2" type="number" min="1" value="60" oninput="calcRun()" style="width:80px"></label>
+ <label>Opérateurs<input id="co2" type="number" min="1" value="44" oninput="calcRun()" style="width:80px"></label><label>Pièces bonnes<input id="cp" type="number" min="0" oninput="calcRun()" style="width:90px"></label>
+ <label>KOSU objectif<input id="ck" type="number" value="${Calc.cfg.kobj}" oninput="calcRun()" style="width:80px"></label><label>Heures équipe<input id="ch" type="number" value="${Calc.cfg.heuresEq}" oninput="calcRun()" style="width:70px"></label><button class="btn" onclick="calcSave()">Enregistrer paramètres</button></div><div id="cres"></div></div>`;calcRun()}
+function calcRun(){const ref=$('cr').value.trim(),c=DB.d.coefs.find(x=>x.ref===ref),R=$('cres');if(!c){R.innerHTML='<p>Choisissez une référence de la liste.</p>';return}
+ if(calcRun.l!==ref){calcRun.l=ref;if(+c.eff)$('co2').value=c.eff;$('ck').value=c.obj||137}
+ const k=+c.coef,t=+$('ct2').value,ops=+$('co2').value,K=+$('ck').value,H=+$('ch').value,pb=$('cp').value===''?null:+$('cp').value;
+ if(!(k>0&&t>0&&ops>0&&K>0&&H>0)){R.innerHTML='<p>Paramètres invalides (coefficient, durée, opérateurs, KOSU objectif, heures équipe doivent être &gt; 0).</p>';return}
+ const cible=Calc.cible(ops,t,k,K),cadEq=+c.ce?+c.ce*t/(60*H):null,kr=pb?Calc.kosuRealise(ops,t,pb,k):null,tx=Calc.taux(K,kr),z=Calc.zone(K,kr);
+ const V=[['KOSU objectif',f(K,0)],['Coefficient (liste)',f(k,4)],['Cadence/h calculée',f(cible*60/t)],['Cadence/h (feuille)',c.cad||'—'],['Cadence cible ('+t+' min)',f(cible)],['Quantité cible',Calc.objectif(c,ops,t,K)],['Source de la quantité',Calc.officiel(c,ops,t,K)!=null?'Officielle (feuille)':'Calculée'],['Cadence équipe (feuille)',c.ce||'—'],['Cible via cadence équipe',cadEq==null?f(cadEq):Calc.arrondi(cadEq)],['KOSU réalisé',f(kr)],['Taux de réalisation',kr?f(tx)+' %':'—'],['Écart KOSU (réalisé − obj.)',kr?f(kr-K):'—'],['Écart pièces (bonnes − cible)',pb==null?'—':f(pb-Calc.objectif(c,ops,t,K))],['Zone',z?`<span class="chip" style="background:${ZC[z]}">${z}</span>`:'—']];
+ const D=[30,45,50,60].map(d=>`<tr><td>${d} min<td><b>${Calc.objectif(c,ops,d,K)}</b><td>${Calc.officiel(c,ops,d,K)!=null?'Officielle (feuille)':'Calculée (≥ 0,3 → +1)'}`).join('');
+ R.innerHTML=`<div class="card tw"><table><tr><th>Durée<th>Quantité cible<th>Source</tr>${D}</table></div><div class="grid">${V.map(([a,b])=>`<div class="card kpi"><small>${a}</small><b>${b}</b></div>`).join('')}</div><p><small>Cible = opérateurs × durée × coef / KOSU objectif. La cadence équipe de la feuille correspond à ${H} h : cible = cadence équipe × durée / (60 × ${H}). KOSU plus bas = meilleur. Quantité cible arrondie pour toutes les durées : partie décimale ≥ 0,3 → entier supérieur, sinon entier inférieur. Contrôle de la ligne : ${chk(c)}</small></p>`}
+function calcSave(){if(!can('cfg'))return alert('Droit insuffisant');Calc.cfg.kobj=+$('ck').value;Calc.cfg.heuresEq=+$('ch').value;saveCfg();alert('Paramètres enregistrés')}
+/* ---- reports.js : rapports automatiques ---- */
+const RT={daily:'Rapport journalier',shift:'Performance par équipe',weekly:'Rapport hebdomadaire',monthly:'Rapport mensuel',kosu:'Performance KOSU (par heure)',loss:'Pertes de production',nc:'Non-conformités',oper:'Efficacité opérateurs'};
+let lastRep=null;
+function rep(){$('m').innerHTML=`<div class="card"><div class="row"><label>Rapport<select id="rt">${Object.entries(RT).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select></label><label>Du<input type="date" id="rf"></label><label>Au<input type="date" id="rto"></label><label>${t('line')}<input id="rl" size=4></label><button class="btn p" onclick="genRep()">Générer</button></div><div class="row"><button class="btn" onclick="expRep('csv')">CSV</button><button class="btn" onclick="expRep('xls')">Excel</button><button class="btn" onclick="window.print()">${t('pdf')}</button></div><div class="tw" id="rb"></div></div>`}
+function wk(d){const dt=new Date(d+'T00:00:00Z'),dn=(dt.getUTCDay()+6)%7;dt.setUTCDate(dt.getUTCDate()-dn+3);const y=dt.getUTCFullYear(),j=new Date(Date.UTC(y,0,4));return y+'-S'+String(1+Math.round(((dt-j)/864e5-3+((j.getUTCDay()+6)%7))/7)).padStart(2,'0')}
+function repData(ty,fr,to,ln){const ss=allSheets().filter(s=>(!fr||s.date>=fr)&&(!to||s.date<=to)&&(!ln||s.line===ln)),SN={M:'Matin',S:'Soir',N:'Nuit'};
+ const grp=kf=>{const g={};ss.forEach(s=>(g[kf(s)]=g[kf(s)]||[]).push(s));return Object.entries(g).sort()};
+ const sm=l=>{const a=agg(l),o=a.kn?a.obj/a.kn:null,r=a.kn?a.kr:null;return[f(o),f(r),f(Calc.taux(o,r),0),a.bon,a.nc,a.bon+a.nc?f(a.nc/(a.bon+a.nc)*100):'—',a.inc,a.qrqc]};
+ const H=['KOSU obj.','KOSU réalisé','Taux %','Conformes','Non conf.','% NC','Incidents','QRQC'];let head,rows=[];
+ if(ty==='daily'||ty==='weekly'||ty==='monthly'||ty==='shift'){const kf=ty==='daily'?s=>s.date:ty==='weekly'?s=>wk(s.date):ty==='monthly'?s=>s.date.slice(0,7):s=>s.date+' | L'+s.line+' | '+SN[s.shift];head=['Période',...H];grp(kf).forEach(([k,l])=>rows.push([k,...sm(l)]))}
+ else if(ty==='kosu'){head=['Date','Ligne','Équipe','Horaire','Référence','Coef','KOSU réalisé','Objectif','Taux %'];ss.forEach(s=>s.rows.forEach(r=>{const c=DB.coef(r.ref);if(c==null)return;const x=Calc.row({...r,kobj:s.kobj},c);rows.push([s.date,s.line,SN[s.shift],r.h,r.ref,f(c,4),f(x.kosu),s.kobj||'—',f(x.taux,0)])}))}
+ else if(ty==='loss'){head=['Date','Ligne','Équipe','Horaire','Référence','Objectif (pièces)','Pièces bonnes','Perte'];ss.forEach(s=>s.rows.forEach(r=>{const b=Calc.bonnes(r),o=+r.obj;if(o>0&&r.cf!==''&&o>b)rows.push([s.date,s.line,SN[s.shift],r.h,r.ref||'—',o,b,o-b])}))}
+ else if(ty==='nc'){head=['Date','Ligne','Équipe','Conformes','Non conf.','% NC'];ss.forEach(s=>{const a=agg([s]);rows.push([s.date,s.line,SN[s.shift],a.bon,a.nc,a.bon+a.nc?f(a.nc/(a.bon+a.nc)*100):'—'])})}
+ else{head=['Date','Ligne','Équipe','Effectif moyen','Temps prod. (min)','Pièces bonnes','Pièces / opérateur-heure'];ss.forEach(s=>{let se=0,n=0,tp=0,b=0,oh=0;s.rows.forEach(r=>{if(r.cf===''&&r.cm==='')return;const e=+r.eff||0;se+=e;n++;tp+=+r.tps||0;b+=Calc.bonnes(r);oh+=e*(+r.tps||0)/60});if(n)rows.push([s.date,s.line,SN[s.shift],f(se/n,0),tp,b,oh?f(b/oh,2):'—'])})}
+ return{title:RT[ty],head,rows}}
+function genRep(){lastRep=repData($('rt').value,$('rf').value,$('rto').value,$('rl').value.trim());const d=lastRep;
+ $('rb').innerHTML=`<b>${d.title}</b> <small>(formule ${Calc.cfg.status})</small>`+(d.rows.length?`<table><tr>${d.head.map(h=>`<th>${h}`).join('')}</tr>${d.rows.map(r=>`<tr>${r.map(c=>`<td>${esc(c)}`).join('')}</tr>`).join('')}</table>`:`<p>${t('nodata')}</p>`)}
+function expRep(k){if(!lastRep||!lastRep.rows.length)return alert('Générez d\'abord un rapport non vide');const d=lastRep;
+ if(k==='csv')dl('rapport.csv',[d.head,...d.rows].map(r=>r.join(';')).join('\n'));else dl('rapport.xls',`<table border="1"><tr>${d.head.map(h=>`<th>${h}</th>`).join('')}</tr>${d.rows.map(r=>`<tr>${r.map(c=>`<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</table>`,'application/vnd.ms-excel')}
+/* ---- sécurité : rôles et authentification (mots de passe hachés PBKDF2-SHA256 + sel) ---- */
+const ROLES={Administrator:['sheets','coef','cfg','users','reports'],PSM:['sheets','coef','cfg','reports'],'Responsable Segment':['sheets','coef','reports'],Superviseur:['sheets','reports'],"Chef d'équipe":['sheets','reports'],Operator:['sheets'],Viewer:['reports']};
+let me=null;const can=p=>!!me&&ROLES[me.role].includes(p);
+function guard(p,fn){return function(){if(!can(p)){alert('Droit insuffisant pour le rôle : '+(me?me.role:'—'));return}return fn.apply(this,arguments)}}
+['saveSheet','delSheet','openSheet'].forEach(n=>window[n]=guard('sheets',window[n]));['saveCoef','delCoef','impCoef'].forEach(n=>window[n]=guard('coef',window[n]));['saveCfg','restore'].forEach(n=>window[n]=guard('cfg',window[n]));
+async function hash(p,salt){const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(p),'PBKDF2',false,['deriveBits']);const b=await crypto.subtle.deriveBits({name:'PBKDF2',salt:new TextEncoder().encode(salt),iterations:100000,hash:'SHA-256'},k,256);return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+const newSalt=()=>[...crypto.getRandomValues(new Uint8Array(8))].join('');
+function usr(){if(!can('users')){$('m').innerHTML='<div class="card">Accès réservé à l\'administrateur.</div>';return}
+ $('m').innerHTML=`<div class="card"><div class="row"><label>Nom<input id="un"></label><label>Mot de passe (≥ 6)<input id="up" type="password"></label><label>Rôle<select id="ur">${Object.keys(ROLES).map(r=>`<option>${r}</option>`).join('')}</select></label><button class="btn p" onclick="addUser()">${t('add')}</button></div><div class="tw"><table><tr><th>Nom<th>Rôle<th>Droits<th></tr>${DB.d.users.map((u,i)=>`<tr><td>${esc(u.name)}<td>${esc(u.role)}<td>${ROLES[u.role].join(', ')}<td><button class="btn d" onclick="delUser(${i})">✕</button></tr>`).join('')}</table></div></div>`}
+async function addUser(){if(!can('users'))return;const n=$('un').value.trim(),p=$('up').value;if(!n||p.length<6)return alert('Nom requis, mot de passe ≥ 6 caractères');if(DB.d.users.some(u=>u.name===n))return alert('Utilisateur existant');const salt=newSalt();DB.d.users.push({name:n,role:$('ur').value,salt,hash:await hash(p,salt)});DB.save('utilisateur '+n);usr()}
+function delUser(i){if(!can('users'))return;const u=DB.d.users[i];if(u.name===me.name)return alert('Impossible de supprimer votre propre compte');if(!confirm('Supprimer '+u.name+' ?'))return;DB.d.users.splice(i,1);DB.save('suppr utilisateur '+u.name);usr()}
+function login(){const first=!DB.d.users.length;if($('logoutBtn'))$('logoutBtn').hidden=true;$('nav').innerHTML='';$('m').innerHTML=`<div class="card" style="max-width:340px;margin:40px auto"><b>${first?'Créer le compte administrateur':'Connexion'}</b><div class="row"><label>Nom<input id="ln"></label><label>Mot de passe<input id="lp" type="password"></label></div><button class="btn p" onclick="doLogin(${first})">OK</button></div>`}
+async function doLogin(first){const n=$('ln').value.trim(),p=$('lp').value;if(first){if(!n||p.length<6)return alert('Nom requis, mot de passe ≥ 6 caractères');const salt=newSalt();DB.d.users.push({name:n,role:'Administrator',salt,hash:await hash(p,salt)});DB.save('administrateur créé')}
+ const u=DB.d.users.find(x=>x.name===n);if(!u||await hash(p,u.salt)!==u.hash)return alert('Identifiants invalides');me=u;sessionStorage.setItem('leoni_me',n);if($('logoutBtn'))$('logoutBtn').hidden=false;show(innerWidth<700?'mob':'dash')}
+function logout(){me=null;sessionStorage.removeItem('leoni_me');login()}
+/* ===== scan.js : chronométrage par code-barres ===== */
+const bcOf=c=>String(c.bc||c.ref.replace(/\D/g,''));
+const C39={0:'nnnwwnwnn',1:'wnnwnnnnw',2:'nnwwnnnnw',3:'wnwwnnnnn',4:'nnnwwnnnw',5:'wnnwwnnnn',6:'nnwwwnnnn',7:'nnnwnnwnw',8:'wnnwnnwnn',9:'nnwwnnwnn','*':'nwnnwnwnn'};
+function bcSVG(code){let x=10,o='';for(const ch of '*'+code+'*'){const p=C39[ch];if(!p)return'';[...p].forEach((w,i)=>{const n=w==='w'?5:2;if(i%2===0)o+=`<rect x="${x}" width="${n}" height="50"/>`;x+=n});x+=2}return`<svg width="${x+10}" height="50">${o}</svg>`}
+const day=(d=new Date())=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const hms=ms=>ms?new Date(ms).toLocaleTimeString('fr-FR'):'—';
+const dur=ms=>[ms/36e5,ms/6e4%60,ms/1e3%60].map(v=>String(Math.floor(v)).padStart(2,'0')).join(':');
+let scMsg='',scLast=null,scAsk=null,scSeen={},cam=null,scConfirm=false;
+const scans=()=>DB.d.scans=DB.d.scans||[];
+const kosuScan=x=>x.end&&x.qty>0?Calc.kosuRealise(x.eff,(x.end-x.start)/6e4,x.qty,DB.coef(x.ref)):null;
+// Remplit la ligne de l'heure de fin, sans jamais écraser une saisie existante
+function toSheet(x){const d=new Date(x.end),h=d.getHours(),sh=Object.keys(SH).find(k=>SH[k].h.some(r=>parseInt(r[0])===h));
+ if(!sh||!x.line)return'Non transféré (ligne ou horaire manquant)';
+ const sd=new Date(d);if(sh==='N'&&h<12)sd.setDate(sd.getDate()-1);
+ const k=key(day(sd),x.line,sh),s=DB.d.sheets[k]=DB.d.sheets[k]||{date:day(sd),line:x.line,shift:sh,sup:'',lead:'',psm:'',rs:'',goul:'',kobj:String(Calc.cfg.kobj||137),ost:'',inc:0,qrqc:0,com:'',sign:'',rows:SH[sh].h.map(([h,tp])=>({h,ref:'',tps:tp,obj:'',eff:44,cm:'',cf:'',nm:'',nf:'',kobj:''}))};
+ const r=s.rows.find(r=>(r.sc&&r.sc[x.id])||r.scan===x.id)||s.rows.find(r=>parseInt(r.h)===h&&(r.sc?r.ref===x.ref:!r.scan&&!r.cf&&!r.cm&&(!r.ref||r.ref===x.ref)));
+ if(!r)return'Non transféré (ligne déjà occupée)';
+ r.sc=r.sc||{};r.sc[x.id]=[+x.qty||0,(x.end-x.start)/6e4];const S=Object.values(r.sc);Object.assign(r,{scan:x.id,ref:x.ref,tps:S.reduce((a,v)=>a+v[1],0).toFixed(1),eff:x.eff,cf:S.reduce((a,v)=>a+v[0],0)||'',kobj:s.kobj});if(r.obj===''||r.objAuto){r.obj='';r.objAuto=true}
+ return'Feuille '+day(sd)+' '+r.h}
+function onScan(code,sure){code=String(code).trim();if(!code)return;const now=Date.now();
+ const c=DB.d.coefs.find(c=>bcOf(c)===code);if(!c){scMsg='Code inconnu : '+code;return drawScan()}
+ if(!sure&&now-(scSeen[code]||0)<5000){scMsg='Double lecture ignorée';return drawScan()}
+ const run=scans().find(x=>x.ref===c.ref&&!x.end),done=!run&&scans().some(x=>x.ref===c.ref&&day(new Date(x.start))===day());
+ if(!sure&&(scConfirm||done)){scAsk=code;scMsg=c.ref+' : '+(run?'confirmer la FIN ?':done?'déjà terminée aujourd’hui. Nouveau cycle ?':'confirmer le DÉMARRAGE ?');return drawScan()}
+ scSeen[code]=now;scAsk=null;
+ if(run){run.end=now;run.qty=+run.qty>0?+run.qty:1;run.sync=toSheet(run);Cloud.enq({op:'end',id:run.id,end:now,qty:run.qty});scLast={id:run.id,type:'end'};scMsg=c.ref+' : TERMINÉE · +'+run.qty+' FX conforme'}
+ else{const id=now;scans().push({id,ref:c.ref,code,start:now,end:null,qty:'',eff:+c.eff||44,line:DB.d.scanLine||''});Cloud.enq({op:'start',x:scans()[scans().length-1]});scLast={id,type:'start'};scMsg=c.ref+' : EN COURS'}
+ DB.save((run?'fin ':'début ')+c.ref);drawScan()}
+function scUndo(){if(!scLast)return;const x=scans().find(x=>x.id===scLast.id);if(!x)return;
+ Object.values(DB.d.sheets).forEach(s=>s.rows.forEach(r=>{if(r.sc&&r.sc[x.id]){delete r.sc[x.id];const S=Object.values(r.sc);if(S.length){r.tps=S.reduce((a,v)=>a+v[1],0).toFixed(1);r.cf=S.reduce((a,v)=>a+v[0],0)||'';r.scan=+Object.keys(r.sc).pop();return}}if(r.scan===x.id)Object.assign(r,{scan:null,sc:null,ref:'',cf:'',obj:'',tps:(SH[s.shift].h.find(h=>h[0]===r.h)||[])[1]})}));Cloud.enq(scLast.type==='end'?{op:'reopen',id:x.id}:{op:'del',id:x.id});
+ if(scLast.type==='end'){x.end=null;x.sync=''}else DB.d.scans=scans().filter(y=>y!==x);
+ delete scSeen[x.code];scLast=null;scMsg='Dernier scan annulé';DB.save('annulation '+x.ref);drawScan()}
+function scSet(id,k,v){const x=scans().find(x=>x.id===id);if(!x)return;x[k]=v===''?'':Math.max(0,+v);if(x.end)x.sync=toSheet(x);DB.save('scan '+k+' '+x.ref);Cloud.enq({op:'edit',id:x.id,eff:+x.eff||0,qty:+x.qty||0});drawScan()}
+async function scCam(){if(cam){cam.getTracks().forEach(t=>t.stop());cam=null;return drawScan()}
+ if(!('BarcodeDetector'in window)){scMsg='Caméra non prise en charge par ce navigateur : utilisez le lecteur USB';return drawScan()}
+ try{cam=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}})}catch(e){scMsg='Accès caméra refusé';return drawScan()}
+ const v=$('scv');v.srcObject=cam;v.hidden=false;await v.play();const det=new BarcodeDetector({formats:['code_39','code_128']});
+ (async function loop(){if(!cam)return;if(!$('scv'))return scCam();const r=await det.detect($('scv')).catch(()=>[]);if(r[0]&&Date.now()-(scSeen[r[0].rawValue]||0)>5000)onScan(r[0].rawValue);setTimeout(loop,300)})()}
+function scLabels(){dl('etiquettes-fx.html','<meta charset="utf-8"><style>div{display:inline-block;margin:8px;text-align:center;font:12px sans-serif;break-inside:avoid}</style>'+DB.d.coefs.map(c=>`<div>${bcSVG(bcOf(c))}<br><b>${esc(c.ref)}</b><br>${esc(bcOf(c))}</div>`).join(''))}
+function scExp(){dl('suivi-fx.csv',['reference;code;debut;fin;duree;quantite;kosu',...scans().map(x=>[x.ref,x.code,new Date(x.start).toLocaleString('fr-FR'),x.end?new Date(x.end).toLocaleString('fr-FR'):'',x.end?dur(x.end-x.start):'',x.qty,f(kosuScan(x))].join(';'))].join('\n'))}
+function scan(){$('m').innerHTML=`<div class="card"><div class="row"><label>${t('line')}<input id="scl" size=5 value="${esc(DB.d.scanLine||'')}" onchange="DB.d.scanLine=this.value.trim();DB.save()"></label>
+ <label style="flex:1">Code-barres<input id="sci" autocomplete="off" onkeydown="if(event.key==='Enter'){onScan(this.value);this.value=''}"></label>
+ <button class="btn p" onclick="onScan($('sci').value);$('sci').value=''">SCANNER</button><button class="btn" onclick="scCam()">Caméra</button></div>
+ <div class="row"><label><input type="checkbox" ${scConfirm?'checked':''} onchange="scConfirm=this.checked"> Confirmer chaque scan</label><button class="btn d" onclick="scUndo()">Annuler le dernier scan</button><button class="btn" onclick="scLabels()">Étiquettes codes-barres</button><button class="btn" onclick="scExp()">Export CSV</button></div>
+ <video id="scv" muted playsinline hidden style="max-width:320px;width:100%"></video></div><div id="scb"></div>`;drawScan();$('sci').focus()}
+function drawScan(){if(!$('scb'))return;const all=scans().slice().reverse(),td=all.filter(x=>x.end&&day(new Date(x.end))===day());
+ const row=x=>`<tr><td><b>${esc(x.ref)}</b><br><small>${esc(x.code)}</small><td>${hms(x.start)}<td>${hms(x.end)}<td ${x.end?'':`data-t="${x.start}"`}>${dur((x.end||Date.now())-x.start)}<td><span class="chip" style="background:${x.end?'#2e9e4f':'#e08a00'}">${x.end?'TERMINÉE':'EN COURS'}</span><td><input type="number" min="0" style="width:60px" value="${esc(x.eff)}" onchange="scSet(${x.id},'eff',this.value)"><td><input type="number" min="0" style="width:70px" value="${esc(x.qty)}" onchange="scSet(${x.id},'qty',this.value)"><td>${f(kosuScan(x))}<td><small>${new Date(x.start).toLocaleDateString('fr-FR')}<br>${esc(x.sync||'')}</small></tr>`;
+ const tab=(n,l)=>`<div class="card tw"><b>${n}</b><table><tr><th>Référence FX<th>Début<th>Fin<th>Durée<th>Statut<th>Effectif<th>FX conformes<th>KOSU<th>Feuille KOSU</tr>${l.map(row).join('')||'<tr><td colspan=9>Aucune</tr>'}</table></div>`;
+ $('scb').innerHTML=`${scMsg?`<div class="warn">${esc(scMsg)} ${scAsk?`<button class="btn p" onclick="onScan('${scAsk}',true)">Confirmer</button> <button class="btn" onclick="scAsk=null;scMsg='';drawScan()">Ignorer</button>`:''}</div>`:''}
+ <div class="grid"><div class="card kpi"><small>Cycles terminés du jour</small><b>${td.length}</b></div><div class="card kpi"><small>FX conformes du jour</small><b>${td.reduce((a,x)=>a+(+x.qty||0),0)}</b></div><div class="card kpi"><small>Durée cumulée du jour</small><b>${dur(td.reduce((a,x)=>a+x.end-x.start,0))}</b></div></div>
+ ${tab('Chronomètres actifs',all.filter(x=>!x.end))}${tab('Historique',all.filter(x=>x.end))}`}
+setInterval(()=>document.querySelectorAll('[data-t]').forEach(e=>e.textContent=dur(Date.now()-e.dataset.t)),1000);
+/* ===== suivi.js : FX conformes finition heure par heure ===== */
+let shDay='',shLast='';
+// Sources : cycles scannés + saisies manuelles des feuilles KOSU (les lignes issues d'un scan ne sont pas comptées deux fois)
+function fxItems(){const a=scans().map(x=>({ref:x.ref,s:x.start,e:x.end,q:+x.qty||0}));
+ Object.values(DB.d.sheets).forEach(s=>s.rows.forEach(r=>{if(r.scan||!r.ref||!(+r.cf>0))return;const h=parseInt(r.h),d=new Date(s.date+'T00:00:00');if(s.shift==='N'&&h<12)d.setDate(d.getDate()+1);d.setHours(h);const st=d.getTime();a.push({ref:r.ref,s:st,e:st+(+r.tps||60)*6e4,q:+r.cf,man:true})}));return a}
+// La quantité appartient à l'heure de fin ; la durée est la part du cycle dans la tranche
+function fxHours(date,now){const all=fxItems(),out=[];let cum=0;
+ for(let h=0;h<24;h++){const d=new Date(date+'T00:00:00');d.setHours(h);const a=d.getTime(),b=a+36e5;if(a>now)break;
+  const l=all.filter(x=>x.man?x.s>=a&&x.s<b:x.s<b&&(x.e||now)>a).map(x=>{const end=x.man?x.e:x.e&&x.e<=b?x.e:null;return{ref:x.ref,s:x.s,e:end,dur:Math.max(0,Math.min(x.e||now,b)-Math.max(x.s,a)),q:x.man||(x.e&&x.e>=a&&x.e<b)?x.q:0,man:x.man}});
+  const isDay=h>=6&&(h<14||date===day(new Date(now)));if(!l.length&&!isDay)continue;
+  const q=l.reduce((t,x)=>t+x.q,0);cum+=q;out.push({h,l,q,cum,dur:Math.min(now,b)-a,live:now<b})}
+ return out}
+const hl=h=>String(h).padStart(2,'0')+'h–'+String((h+1)%24).padStart(2,'0')+'h';
+function fxChart(H){if(!H.length)return'';const m=Math.max(1,...H.map(x=>x.q)),g=600/H.length;
+ return`<svg viewBox="0 0 600 220" direction="ltr" style="width:100%;height:auto;font-size:11px" fill="currentColor">${H.map((x,i)=>{const v=x.q/m*170,c=g*(i+.5);return`<rect x="${c-g*.3}" y="${190-v}" width="${g*.6}" height="${v}" rx="3" fill="${x.live?'#f6a93b':'#6f9bd6'}"/><text x="${c}" y="${184-v}" text-anchor="middle" font-weight="700">${x.q}</text><text x="${c}" y="208" text-anchor="middle">${String(x.h).padStart(2,'0')}h</text>`}).join('')}<line x1="0" x2="600" y1="190" y2="190" stroke="currentColor" opacity=".3"/></svg>`}
+function suivi(){shDay=day();$('m').innerHTML=`<div class="card" style="text-align:center"><div id="clk" style="font:700 56px monospace"></div><div id="slot"></div></div>
+ <div class="card"><div class="row"><label>Date<input type="date" value="${shDay}" onchange="shDay=this.value||day();drawSuivi()"></label><button class="btn" onclick="fxExp()">Export CSV</button><button class="btn p" onclick="show('scan')">Scanner</button></div></div><div id="shb"></div>`;drawSuivi();tick()}
+function drawSuivi(){if(!$('shb'))return;const H=fxHours(shDay,Date.now());
+ $('shb').innerHTML=`<div class="grid"><div class="card kpi"><small>Total journalier FX conformes</small><b>${H.length?H[H.length-1].cum:0}</b></div></div>
+ <div class="card"><b>FX conformes par heure</b>${fxChart(H)}</div>
+ <div class="card tw"><table><tr><th>Heure<th>Références FX travaillées<th>Quantité conforme<th>Cumul<th>Durée de la tranche</tr>${H.map(x=>`<tr${x.live?' style="background:rgba(246,169,59,.2)"':''}><td><b>${hl(x.h)}</b>${x.live?' ●':''}<td>${x.l.map(i=>`<div><b>${esc(i.ref)}</b> : ${hms(i.s)} → ${i.e?hms(i.e):'en cours'} (${dur(i.dur)})${i.q?' · '+i.q+' FX':''}${i.man?' · saisie manuelle':''}</div>`).join('')||'—'}<td>${x.q}<td>${x.cum}<td>${dur(x.dur)}</tr>`).join('')||'<tr><td colspan=5>Aucune donnée</tr>'}</table></div>`}
+function fxExp(){dl('suivi-horaire-'+shDay+'.csv',['heure;reference;debut;fin;duree;quantite',...fxHours(shDay,Date.now()).flatMap(x=>x.l.map(i=>[hl(x.h),i.ref,hms(i.s),i.e?hms(i.e):'',dur(i.dur),i.q].join(';')))].join('\n'))}
+function tick(){if(!$('clk'))return;const n=new Date(),m=n.getTime()-new Date(n).setMinutes(0,0,0);$('clk').textContent=hms(n.getTime());$('slot').textContent='● Heure en cours : '+hl(n.getHours())+' · écoulé '+dur(m);
+ const k=day(n)+n.getHours();if(shLast!==k){if(shLast&&shDay===shLast.slice(0,10))shDay=day(n);shLast=k;drawSuivi()}else if(shDay===day(n)&&n.getSeconds()%10===0)drawSuivi()}
+setInterval(tick,1000);
+/* ===== cloud.js : synchronisation Supabase (optionnelle, n'altère aucune formule) ===== */
+const Cloud={on:false,ready:false,sb:null,pend:{},
+ cfg:JSON.parse(localStorage.getItem('leoni_cloud')||'{}'),lp:JSON.parse(localStorage.getItem('leoni_lp')||'{}'),q:JSON.parse(localStorage.getItem('leoni_q')||'[]'),
+ dev:(()=>{let d=localStorage.getItem('leoni_dev');if(!d){d='D'+Math.random().toString(36).slice(2,8);localStorage.setItem('leoni_dev',d)}return d})(),
+ pk:t=>t==='coefs'?'ref':'key',sp(k){const i=k.indexOf('|');return[k.slice(0,i),k.slice(i+1)]},
+ hs(o){const s=JSON.stringify(o,(k,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.keys(v).sort().reduce((a,x)=>(a[x]=v[x],a),{}):v);let h=5381;for(let i=0;i<s.length;i++)h=(h*33^s.charCodeAt(i))>>>0;return h+':'+s.length},
+ badge(s,m){const e=document.getElementById('cs');if(!e)return;const T={local:['#888','Local'],ok:['#2e9e4f','En ligne'],wait:['#f2a100','Connexion…'],err:['#d62828','Hors ligne'],login:['#f2a100','Cloud : connexion requise']}[s]||['#888',s];e.style.color=T[0];e.textContent='● '+T[1]+(this.q.length?' ('+this.q.length+' en attente)':'');e.title=m||''},
+ recs(){const r={};DB.d.coefs.forEach(c=>r['coefs|'+c.ref]=c);Object.entries(DB.d.sheets).forEach(([k,s])=>r['sheets|'+k]=s);['cfg','hours','users'].forEach(k=>{if(DB.d[k]!==undefined)r['app_config|'+k]=DB.d[k]});return r},
+ lib(){return window.supabase?Promise.resolve():new Promise((ok,ko)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js';s.onload=ok;s.onerror=()=>ko(new Error('Bibliothèque Supabase inaccessible (Internet ?)'));document.head.appendChild(s)})},
+ mk(){const c=this.cfg;try{if(JSON.parse(atob(c.key.split('.')[1])).role==='service_role')throw new Error('Clé service_role refusée : utilisez la clé anon/public')}catch(e){if(/service_role/.test(e.message))throw e}
+  this.sb=window.supabase.createClient(c.url,c.key,{auth:{persistSession:true,storageKey:'leoni_sb'}})},
+ async start(){if(!this.cfg.url||!this.cfg.key)return this.badge('local');try{await this.lib();if(!this.sb)this.mk();const{data}=await this.sb.auth.getSession();if(!data.session)return this.badge('login');await this.go()}catch(e){this.badge('err',e.message)}},
+ async connect(){const m=t=>{const e=document.getElementById('cmsg');if(e)e.textContent=t};this.cfg={url:$('cu').value.trim().replace(/\/$/,''),key:$('ck2').value.trim(),email:$('ce').value.trim()};
+  try{localStorage.setItem('leoni_cloud',JSON.stringify(this.cfg));await this.lib();this.mk();const{error}=await this.sb.auth.signInWithPassword({email:this.cfg.email,password:$('cw').value});if(error)throw error;m('Connecté. Synchronisation…');await this.go();m('Synchronisé ✔')}catch(e){m('Échec : '+e.message);this.badge('err',e.message)}},
+ async off(){try{if(this.ch)this.sb.removeChannel(this.ch);await this.sb.auth.signOut()}catch(e){}this.on=this.ready=false;this.sb=null;this.cfg={};localStorage.removeItem('leoni_cloud');this.badge('local')},
+ async go(){this.on=true;this.badge('wait');await this.pull();this.ready=true;if(!this.ch)this.sub();await this.flushQ();await this.push();
+  this.sb.from('devices').upsert({id:this.dev,label:navigator.userAgent.slice(0,60),last_seen:new Date().toISOString()}).then(()=>{});this.badge('ok');if(!me)login();this.redraw()},
+ async pull(){for(const t of['coefs','sheets','app_config']){const{data,error}=await this.sb.from(t).select('*');if(error)throw error;data.forEach(r=>this.remote(t,r[this.pk(t)],r.data,true))}
+  await this.refreshScans();DB.raw()},
+ async refreshScans(){const{data,error}=await this.sb.from('scans').select('*').order('start_ms',{ascending:false}).limit(2000);if(error)throw error;this.mergeScans(data||[]);return new Set((data||[]).map(r=>String(r.id)))},
+ mergeScans(rows){const L=scans();rows.forEach(r=>{const x={id:+r.id,ref:r.ref,code:r.code,start:+r.start_ms,end:r.end_ms==null?null:+r.end_ms,qty:r.qty,eff:r.eff,line:r.line||''},y=L.find(z=>String(z.id)===String(r.id));if(!y)L.push(x);else Object.assign(y,{start:x.start,end:x.end,qty:x.qty,eff:x.eff,line:x.line})});
+  L.sort((a,b)=>a.start-b.start);this.relink()},
+ relink(){const lim=Date.now()-12*36e5;scans().filter(x=>x.end&&x.end>lim&&x.line).forEach(x=>{x.sync=toSheet(x)})},   // idempotent : une session ne compte qu'une fois par ligne
+ apply(t,id,data,init){const D=DB.d;
+  if(t==='coefs'){const i=D.coefs.findIndex(c=>c.ref===id);if(data==null){if(i>=0)D.coefs.splice(i,1)}else if(i>=0)D.coefs[i]=data;else D.coefs.push(data)}
+  else if(t==='sheets'){if(data==null)delete D.sheets[id];else D.sheets[id]=data}
+  else if(data==null)delete D[id];else{if(id==='users'&&init)(D.users||[]).forEach(u=>{if(!data.some(v=>v.name===u.name))data.push(u)});D[id]=data;if(id==='cfg')Calc.cfg={...Calc.cfg,...data};if(id==='hours')for(const x in data)if(SH[x])SH[x].h=data[x]}},
+ remote(t,id,data,init){const k=t+'|'+id,loc=this.recs()[k];
+  if(!init&&loc!==undefined&&this.hs(loc)!==this.lp[k])return;                 // modification locale non envoyée : elle sera envoyée
+  if(data!=null&&this.hs(data)===this.lp[k])return;                            // écho de notre propre écriture
+  if(t==='sheets'&&data!=null&&cur==='kosu'&&sk===id){this.pend[k]=[t,id,data];return}   // fiche ouverte : appliquée en la quittant
+  this.apply(t,id,data,init);if(data==null)delete this.lp[k];else this.lp[k]=this.hs(this.recs()[k]);DB.raw()},
+ applyPend(){const P=this.pend;this.pend={};for(const k in P){this.apply(...P[k]);this.lp[k]=this.hs(this.recs()[k])}if(Object.keys(P).length)DB.raw()},
+ sub(){this.ch=this.sb.channel('leoni').on('postgres_changes',{event:'*',schema:'public'},p=>this.onChange(p)).subscribe(s=>this.badge(s==='SUBSCRIBED'?'ok':'wait'))},
+ onChange(p){const t=p.table,n=p.new||{},o=p.old||{};
+  if(t==='scans'){if(p.eventType==='DELETE')DB.d.scans=scans().filter(x=>String(x.id)!==String(o.id));else{const y=scans().find(x=>String(x.id)===String(n.id));if(n.device!==this.dev&&(!y||(!y.end&&n.end_ms!=null)))this.toast('📱 '+n.ref+' : '+(n.end_ms!=null?'TERMINÉ · +'+n.qty+' FX conforme':'DÉMARRÉ'));this.mergeScans([n])}DB.raw()}
+  else if(this.pk(t)&&['coefs','sheets','app_config'].includes(t))this.remote(t,n[this.pk(t)]??o[this.pk(t)],p.eventType==='DELETE'?null:n.data,false);
+  this.redraw()},
+ toast(m){try{let e=document.getElementById('toast');if(!e){e=document.createElement('div');e.id='toast';e.style.cssText='position:fixed;top:64px;left:10px;right:10px;max-width:440px;margin:auto;background:#0b3d91;color:#fff;padding:12px;border-radius:8px;z-index:50;font-weight:700;text-align:center';document.body.appendChild(e)}e.textContent=m;e.hidden=false;clearTimeout(this.tt);this.tt=setTimeout(()=>e.hidden=true,6000)}catch(x){}},
+ async beat(){if(this.ready)try{await this.sb.from('devices').upsert({id:this.dev,label:innerWidth<700?'Mobile':'PC',last_seen:new Date().toISOString()})}catch(e){}},
+ async peers(){const{data}=await this.sb.from('devices').select('*');return(data||[]).filter(d=>d.id!==this.dev&&Date.now()-Date.parse(d.last_seen)<90000)},
+ async status(){const e=document.getElementById('mpc');if(!this.ready){if(e)e.textContent='Non connecté : ouvrez la connexion cloud.';return cloudPage()}await this.beat();const p=await this.peers(),pc=p.filter(d=>d.label==='PC').length;if(e)e.innerHTML=pc?'<b style="color:#2e9e4f">✔ Connecté au PC</b> ('+p.length+' autre(s) appareil(s) actif(s))':'<b style="color:#f2a100">Connecté au cloud</b>, mais aucun PC actif détecté : ouvrez LEONI SMART KPI sur le PC.'},
+ link(){const c=this.cfg;return location.href.split('#')[0]+'#pair='+btoa(JSON.stringify({url:c.url,key:c.key}))},
+ share(){const l=this.link();if(navigator.share)navigator.share({title:'LEONI SMART KPI',url:l});else{navigator.clipboard.writeText(l);alert('Lien copié : ouvrez-le sur le téléphone.')}},
+ redraw(){const f={scan:drawScan,mob:drawScan,suivi:drawSuivi,board:boardRender,dash:dashRender}[cur];if(f)try{f()}catch(e){}},
+ kick(){clearTimeout(this.tm);this.tm=setTimeout(()=>this.push(),800)},
+ async push(){if(!this.ready||this.busy)return;this.busy=1;try{const R=this.recs(),g={},del=[];
+  for(const k in R){const h=this.hs(R[k]);if(this.lp[k]!==h){const[t,id]=this.sp(k);(g[t]=g[t]||[]).push({k,h,row:{[this.pk(t)]:id,data:R[k]}})}}
+  for(const k in this.lp)if(!(k in R))del.push(k);
+  for(const t in g){const{error}=await this.sb.from(t).upsert(g[t].map(x=>x.row));if(error)throw error;g[t].forEach(x=>this.lp[x.k]=x.h)}
+  for(const k of del){const[t,id]=this.sp(k);const{error}=await this.sb.from(t).delete().eq(this.pk(t),id);if(error)throw error;delete this.lp[k]}
+  localStorage.setItem('leoni_lp',JSON.stringify(this.lp));this.badge('ok')}catch(e){this.badge('err',e.message)}this.busy=0},
+ audit(a){if(this.cfg.url)this.enq({op:'audit',a})},
+ enq(o){this.q.push(o);localStorage.setItem('leoni_q',JSON.stringify(this.q));this.badge(this.ready?'ok':'err');this.flushQ()},
+ async flushQ(){if(!this.ready||this.fq)return;this.fq=1;
+  while(this.q.length){try{await this.exec(this.q[0])}catch(e){if(!navigator.onLine||/fetch|network|load failed/i.test(e.message)){this.badge('err',e.message);break}console.warn('op abandonnée',this.q[0],e)}
+   this.q.shift();localStorage.setItem('leoni_q',JSON.stringify(this.q))}
+  this.fq=0;this.badge(this.ready?'ok':'err')},
+ async exec(o){const s=this.sb,u=me?me.name:'';let r;
+  if(o.op==='audit')r=await s.from('audit_log').insert({device:this.dev,usr:u,action:o.a});
+  else if(o.op==='start'){const x=o.x;r=await s.from('scans').insert({id:String(x.id),ref:x.ref,code:x.code,start_ms:x.start,eff:x.eff,line:x.line,device:this.dev,usr:u});
+   if(r.error&&r.error.code==='23505'){const ids=await this.refreshScans();if(!ids.has(String(x.id))){DB.d.scans=scans().filter(y=>y.id!==x.id);DB.raw();this.redraw()}return}}   // FX déjà démarré sur un autre appareil
+  else if(o.op==='end'){r=await s.rpc('fx_end_scan',{p_id:String(o.id),p_end:o.end,p_qty:o.qty});if(!r.error&&r.data===false)await this.refreshScans()}
+  else if(o.op==='edit')r=await s.from('scans').update({eff:o.eff,qty:o.qty}).eq('id',String(o.id));
+  else if(o.op==='reopen')r=await s.from('scans').update({end_ms:null}).eq('id',String(o.id));
+  else if(o.op==='del')r=await s.from('scans').delete().eq('id',String(o.id));
+  if(r&&r.error)throw r.error}};
+const _sv=DB.save.bind(DB);DB.raw=()=>_sv();DB.save=function(a){const ok=_sv(a);if(a)Cloud.audit(a);Cloud.kick();return ok};
+const _show=show;show=function(p){Cloud.applyPend();return _show(p)};
+const _ds=drawScan;drawScan=function(){_ds();drawMob()};
+function cloudPage(){const c=Cloud.cfg;$('m').innerHTML=`<div class="card"><b>Connexion cloud (Supabase)</b><p>URL du projet et clé <b>anon / public</b> (Project Settings → API). Jamais la clé service_role.</p><div class="row"><label style="flex:1">URL<input id="cu" value="${esc(c.url||'')}"></label><label style="flex:1">Clé anon<input id="ck2" value="${esc(c.key||'')}"></label></div><div class="row"><label style="flex:1">E-mail<input id="ce" type="email" value="${esc(c.email||'')}"></label><label style="flex:1">Mot de passe<input id="cw" type="password"></label></div><button class="btn p" onclick="Cloud.connect()">Se connecter</button> <button class="btn d" onclick="Cloud.off()">Déconnecter</button> ${me?'':'<button class="btn" onclick="login()">Retour</button>'}${c.url?'<button class="btn" onclick="Cloud.share()">Envoyer le lien au téléphone</button>':''}${location.protocol==='file:'?'<p class="warn">Fichier local : la caméra du téléphone exige une page HTTPS (voir la procédure d\'hébergement).</p>':''}<p id="cmsg"></p><small>Appareil : ${Cloud.dev}</small></div>`}
+function mob(){$('m').innerHTML=`<div class="card" style="text-align:center"><button class="btn" style="width:100%;font-size:18px;padding:14px;margin-bottom:6px" onclick="Cloud.status()">CONNECTER AU PC</button><div id="mpc" style="margin-bottom:8px"></div><button class="btn p" style="width:100%;font-size:20px;padding:20px" onclick="scCam()">SCANNER AVEC TÉLÉPHONE</button><video id="scv" muted playsinline hidden style="width:100%;margin-top:8px"></video><div class="row" style="margin-top:8px"><label style="flex:1">Ligne<input id="scl" size="4" value="${esc(DB.d.scanLine||'')}" onchange="DB.d.scanLine=this.value.trim();DB.save()"></label><label style="flex:2">Code manuel<input id="sci" inputmode="numeric" autocomplete="off" onkeydown="if(event.key==='Enter'){onScan(this.value);this.value=''}"></label><button class="btn p" onclick="onScan($('sci').value);$('sci').value=''">OK</button></div></div><div id="mst"></div><div id="scb"></div>`;drawScan();if(Cloud.ready)Cloud.status()}
+function drawMob(){const e=$('mst');if(!e)return;const x=scLast?scans().find(y=>y.id===scLast.id):scans().slice(-1)[0];
+ e.innerHTML=(scMsg?`<div class="warn">${esc(scMsg)}</div>`:'')+(x?`<div class="card" style="text-align:center"><small>FX scanné</small><div style="font:700 22px monospace">${esc(x.code)}</div><b style="font-size:20px">${esc(x.ref)}</b><div><span class="chip" style="background:${x.end?'#2e9e4f':'#e08a00'}">${x.end?'TERMINÉE · +'+(+x.qty||1)+' conforme':'EN COURS'}</span></div><div style="font:700 44px monospace" ${x.end?'':`data-t="${x.start}"`}>${dur((x.end||Date.now())-x.start)}</div></div>`:'<div class="card">Aucun scan</div>')}
+pages.mob=mob;pages.cloud=cloudPage;T.fr.mob='📱 Scanner';T.ar.mob='📱 مسح';T.fr.cloud='Cloud';T.ar.cloud='السحابة';
+const _lg=login;login=function(){_lg();if(!Cloud.on)$('m').insertAdjacentHTML('beforeend','<div style="text-align:center"><button class="btn" onclick="cloudPage()">Connexion cloud (synchroniser cet appareil)</button></div>')};
+
+if(typeof location!=='undefined'&&/^#pair=/.test(location.hash)){try{const p=JSON.parse(atob(location.hash.slice(6)));Cloud.cfg={...Cloud.cfg,url:p.url,key:p.key};localStorage.setItem('leoni_cloud',JSON.stringify(Cloud.cfg));Cloud.pairing=true;history.replaceState(null,'',location.pathname+location.search)}catch(e){}}
+
+DB.load();DB.d.users=DB.d.users||[];if(DB.d.hours)for(const x in DB.d.hours)SH[x].h=DB.d.hours[x];if(DB.d.cfg)Calc.cfg={...Calc.cfg,...DB.d.cfg};
+if(DB.d.seedV!==2){SEED().forEach(n=>{const i=DB.d.coefs.findIndex(c=>c.ref===n.ref);if(i<0)DB.d.coefs.push(n);else if(DB.d.coefs[i].verif===false)DB.d.coefs[i]=n});DB.d.seedV=2;DB.save()}
+const savedUser=sessionStorage.getItem('leoni_me');me=DB.d.users.find(u=>u.name===savedUser)||null;if(me){if($('logoutBtn'))$('logoutBtn').hidden=false;show(innerWidth<700?'mob':'dash')}else login()
+Cloud.start();if(Cloud.pairing)cloudPage();setInterval(()=>{if(Cloud.cfg.url&&!Cloud.ready)Cloud.start();else{Cloud.flushQ();Cloud.push();Cloud.beat()}},20000);addEventListener('online',()=>Cloud.ready?(Cloud.flushQ(),Cloud.push()):Cloud.start());
+</script></body></html>
