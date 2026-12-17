@@ -74,26 +74,3 @@ function esc(v){
   const s = v === null || v === undefined ? "" : (typeof v === "object" ? JSON.stringify(v) : String(v));
   return s.replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 }
-
-const FIELDS = {
-  sheets: [["key","text"],["data","json"]],
-  coefs: [["ref","text"],["data","json"]],
-  app_config: [["key","text"],["data","json"]],
-  devices: [["id","text"],["label","text"]]
-};
-let USER = null;
-function pkOf(name){ return FIELDS[name] ? FIELDS[name][0][0] : null; }
-
-function buildForm(name){
-  const def = FIELDS[name];
-  if (!def){
-    $("form").innerHTML = '<label>Ligne au format JSON, ex. {"nom":"valeur"}</label><textarea id="f__json" rows="6">{}</textarea>';
-    return;
-  }
-  $("form").innerHTML = def.map(([c, t]) => '<label>' + esc(c) + '</label>' +
-    (t === "json" ? '<textarea id="f_' + c + '" rows="5" placeholder="{}">{}</textarea>' : '<input id="f_' + c + '" type="text">')).join("");
-}
-
-function readForm(name){
-  const def = FIELDS[name];
-  if (!def)
