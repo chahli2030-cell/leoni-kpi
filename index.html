@@ -28,6 +28,11 @@
   .hide{display:none}
   .top{display:flex;justify-content:space-between;align-items:center;gap:10px}
   .top button{width:auto;padding:8px 14px;margin:0}
+  textarea,select{width:100%;padding:12px;margin:6px 0;border-radius:10px;border:1px solid var(--bd);font-size:16px;background:var(--bg);color:var(--tx);font-family:inherit}
+  label{font-size:13px;color:var(--mut);display:block;margin-top:8px}
+  details summary{cursor:pointer;font-weight:600}
+  td button{width:auto;padding:4px 10px;margin:0;font-size:12px;background:var(--err)}
+  .ok{color:var(--ac)}
 </style>
 </head>
 <body>
@@ -51,6 +56,7 @@
   <div class="card">
     <div id="tabs" class="tabs"></div>
     <div id="count" class="msg"></div>
+    <details id="addBox" style="margin:10px 0"><summary>+ Ajouter une ligne</summary><div id="form"></div><button id="addBtn">Enregistrer</button><div id="addMsg" class="msg"></div></details>
     <div id="tbl" class="wrap"></div>
   </div>
 </div>
@@ -62,32 +68,106 @@ const TABLES = ["sheets", "scans", "devices", "coefs", "app_config"];
 
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 const $ = id => document.getElementById(id);
+let SCHEMA = null, CUR = null, ROWS = [];
 
 function esc(v){
   const s = v === null || v === undefined ? "" : (typeof v === "object" ? JSON.stringify(v) : String(v));
   return s.replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 }
 
+async function loadSchema(){
+  try{
+    const { data:{ session } } = await sb.auth.getSession();
+    const r = await fetch(SUPABASE_URL + "/rest/v1/", { headers:{ apikey:SUPABASE_KEY, Authorization:"Bearer " + session.access_token }});
+    if (!r.ok) throw new Error();
+    SCHEMA = (await r.json()).definitions || null;
+  }catch(e){ SCHEMA = null; }
+}
+
+function pkOf(name){
+  const p = SCHEMA && SCHEMA[name] && SCHEMA[name].properties;
+  if (!p) return null;
+  for (const c in p) if ((p[c].description || "").includes("<pk/>")) return c;
+  return null;
+}
+
+function buildForm(name){
+  const def = SCHEMA && SCHEMA[name];
+  if (!def){
+    $("form").innerHTML = '<label>Ligne au format JSON, ex. {"nom":"valeur"}</label><textarea id="f__json" rows="6">{}</textarea>';
+    return;
+  }
+  let h = "";
+  for (const [c, p] of Object.entries(def.properties)){
+    const d = String(p.default || "");
+    if (/nextval|gen_random_uuid|uuid_generate|now\(\)|CURRENT_TIMESTAMP/i.test(d)) continue;
+    const id = "f_" + c, t = p.type, f = p.format || "";
+    h += '<label>' + esc(c) + ' <small>(' + esc(f || t) + ')</small></label>';
+    if (t === "boolean") h += '<select id="' + id + '"><option value="">—</option><option value="true">true</option><option value="false">false</option></select>';
+    else if (/json/.test(f)) h += '<textarea id="' + id + '" rows="3" placeholder="{}"></textarea>';
+    else h += '<input id="' + id + '" ' + ((t === "integer" || t === "number") ? 'type="number" step="any"' : 'type="text"') + '>';
+  }
+  $("form").innerHTML = h;
+}
+
+function readForm(name){
+  const def = SCHEMA && SCHEMA[name];
+  if (!def) return JSON.parse($("f__json").value || "{}");
+  const o = {};
+  for (const [c, p] of Object.entries(def.properties)){
+    const el = $("f_" + c);
+    if (!el || el.value === "") continue;
+    const t = p.type, f = p.format || "";
+    if (t === "boolean") o[c] = el.value === "true";
+    else if (t === "integer" || t === "number") o[c] = Number(el.value);
+    else if (/json/.test(f)) o[c] = JSON.parse(el.value);
+    else o[c] = el.value;
+  }
+  return o;
+}
+
 async function loadTable(name){
+  CUR = name;
   document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.t === name));
   $("count").textContent = "Chargement…";
   $("tbl").innerHTML = "";
+  $("addMsg").textContent = "";
+  buildForm(name);
   const { data, error } = await sb.from(name).select("*").limit(200);
   if (error){ $("count").innerHTML = '<span class="err">' + esc(error.message) + '</span>'; return; }
+  ROWS = data;
   $("count").textContent = data.length + " ligne(s)";
   if (!data.length) return;
-  const cols = Object.keys(data[0]);
-  $("tbl").innerHTML = "<table><thead><tr>" + cols.map(c => "<th>" + esc(c) + "</th>").join("") +
-    "</tr></thead><tbody>" + data.map(r => "<tr>" + cols.map(c => "<td>" + esc(r[c]) + "</td>").join("") + "</tr>").join("") +
-    "</tbody></table>";
+  const cols = Object.keys(data[0]), pk = pkOf(name) || (cols.includes("id") ? "id" : null);
+  $("tbl").innerHTML = "<table><thead><tr>" + cols.map(c => "<th>" + esc(c) + "</th>").join("") + (pk ? "<th></th>" : "") +
+    "</tr></thead><tbody>" + data.map((r, i) => "<tr>" + cols.map(c => "<td>" + esc(r[c]) + "</td>").join("") +
+    (pk ? '<td><button data-del="' + i + '">Suppr.</button></td>' : "") + "</tr>").join("") + "</tbody></table>";
+  $("tbl").onclick = async e => {
+    const i = e.target.dataset.del;
+    if (i === undefined || !confirm("Supprimer cette ligne ?")) return;
+    const { error } = await sb.from(name).delete().eq(pk, ROWS[i][pk]);
+    if (error) alert(error.message); else loadTable(name);
+  };
 }
 
-function showApp(session){
+$("addBtn").onclick = async () => {
+  const m = $("addMsg"); m.className = "msg"; m.textContent = "";
+  try{
+    const row = readForm(CUR);
+    const { error } = await sb.from(CUR).insert(row);
+    if (error) throw error;
+    await loadTable(CUR);
+    $("addMsg").className = "msg ok"; $("addMsg").textContent = "Ligne ajoutée ✓";
+  }catch(e){ m.className = "msg err"; m.textContent = e.message || String(e); }
+};
+
+async function showApp(session){
   $("loginBox").classList.add("hide");
   $("appBox").classList.remove("hide");
   $("who").textContent = session.user.email;
   $("tabs").innerHTML = TABLES.map(t => '<button data-t="' + t + '">' + t + '</button>').join("");
   $("tabs").onclick = e => { if (e.target.dataset.t) loadTable(e.target.dataset.t); };
+  await loadSchema();
   loadTable(TABLES[0]);
 }
 
