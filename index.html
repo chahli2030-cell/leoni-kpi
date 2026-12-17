@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Leoni KPI</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<style>
+  :root{--bg:#f5f6f8;--card:#fff;--tx:#1b1f24;--mut:#6b7280;--ac:#0a7d4f;--bd:#e3e6ea;--err:#c0392b}
+  @media (prefers-color-scheme:dark){:root{--bg:#14171a;--card:#1d2125;--tx:#eceff2;--mut:#98a1ab;--ac:#2ecc8f;--bd:#2d333a;--err:#ff7a6b}}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,sans-serif;background:var(--bg);color:var(--tx);padding:16px}
+  .card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:18px;max-width:720px;margin:0 auto 14px}
+  h1{font-size:20px;margin:0 0 12px}
+  input,button{width:100%;padding:12px;margin:6px 0;border-radius:10px;border:1px solid var(--bd);font-size:16px;background:var(--bg);color:var(--tx)}
+  button{background:var(--ac);color:#fff;border:0;font-weight:600;cursor:pointer}
+  button.sec{background:transparent;color:var(--tx);border:1px solid var(--bd)}
+  .tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+  .tabs button{width:auto;padding:8px 14px;margin:0;font-size:14px}
+  .tabs button.on{background:var(--ac);color:#fff}
+  .tabs button:not(.on){background:transparent;color:var(--tx);border:1px solid var(--bd)}
+  .wrap{overflow-x:auto}
+  table{border-collapse:collapse;width:100%;font-size:13px}
+  th,td{border-bottom:1px solid var(--bd);padding:8px;text-align:left;white-space:nowrap;max-width:220px;overflow:hidden;text-overflow:ellipsis}
+  th{color:var(--mut);font-weight:600}
+  .msg{color:var(--mut);font-size:14px;margin-top:8px}
+  .err{color:var(--err)}
+  .hide{display:none}
+  .top{display:flex;justify-content:space-between;align-items:center;gap:10px}
+  .top button{width:auto;padding:8px 14px;margin:0}
+</style>
+</head>
+<body>
+
+<div id="loginBox" class="card">
+  <h1>Leoni KPI</h1>
+  <input id="email" type="email" placeholder="Email" autocomplete="username">
+  <input id="pwd" type="password" placeholder="Mot de passe" autocomplete="current-password">
+  <button id="loginBtn">Connexion</button>
+  <div id="loginMsg" class="msg err"></div>
+</div>
+
+<div id="appBox" class="hide">
+  <div class="card">
+    <div class="top">
+      <h1 style="margin:0">Leoni KPI</h1>
+      <button id="logoutBtn" class="sec">Déconnexion</button>
+    </div>
+    <div id="who" class="msg"></div>
+  </div>
+  <div class="card">
+    <div id="tabs" class="tabs"></div>
+    <div id="count" class="msg"></div>
+    <div id="tbl" class="wrap"></div>
+  </div>
+</div>
+
+<script>
+const SUPABASE_URL = "https://rcggnamdvhjrxnmtzntx.supabase.co";
+const SUPABASE_KEY = "sb_publishable_PMNtmueRtAweX_2wkq_Qtg_oR_p4ERc";
+const TABLES = ["sheets", "scans", "devices", "coefs", "app_config"];
+
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const $ = id => document.getElementById(id);
+
+function esc(v){
+  const s = v === null || v === undefined ? "" : (typeof v === "object" ? JSON.stringify(v) : String(v));
+  return s.replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+}
+
+async function loadTable(name){
+  document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.t === name));
+  $("count").textContent = "Chargement…";
+  $("tbl").innerHTML = "";
+  const { data, error } = await sb.from(name).select("*").limit(200);
+  if (error){ $("count").innerHTML = '<span class="err">' + esc(error.message) + '</span>'; return; }
+  $("count").textContent = data.length + " ligne(s)";
+  if (!data.length) return;
+  const cols = Object.keys(data[0]);
+  $("tbl").innerHTML = "<table><thead><tr>" + cols.map(c => "<th>" + esc(c) + "</th>").join("") +
+    "</tr></thead><tbody>" + data.map(r => "<tr>" + cols.map(c => "<td>" + esc(r[c]) + "</td>").join("") + "</tr>").join("") +
+    "</tbody></table>";
+}
+
+function showApp(session){
+  $("loginBox").classList.add("hide");
+  $("appBox").classList.remove("hide");
+  $("who").textContent = session.user.email;
+  $("tabs").innerHTML = TABLES.map(t => '<button data-t="' + t + '">' + t + '</button>').join("");
+  $("tabs").onclick = e => { if (e.target.dataset.t) loadTable(e.target.dataset.t); };
+  loadTable(TABLES[0]);
+}
+
+function showLogin(){
+  $("appBox").classList.add("hide");
+  $("loginBox").classList.remove("hide");
+}
+
+$("loginBtn").onclick = async () => {
+  $("loginMsg").textContent = "";
+  const { data, error } = await sb.auth.signInWithPassword({
+    email: $("email").value.trim(), password: $("pwd").value });
+  if (error){ $("loginMsg").textContent = error.message; return; }
+  showApp(data.session);
+};
+
+$("logoutBtn").onclick = async () => { await sb.auth.signOut(); showLogin(); };
+
+sb.auth.getSession().then(({ data }) => { if (data.session) showApp(data.session); });
+</script>
+</body>
+</html>
